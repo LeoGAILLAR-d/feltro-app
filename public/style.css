@@ -245,7 +245,7 @@ body.joue #jouer { background: var(--surface-2); border-color: var(--trait); col
 #allure output { min-width: 58px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 #tuiles { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 14px; }
 body:not(.joue) #tuiles { display: none; }
-#panneau-options label:has(#metronome) { display: none; }
+@media (min-width: 561px) { #panneau-options label:has(#metronome) { display: none; } }
 @media (min-width: 561px) { #signaler { display: none; } }
 @media (min-width: 861px), (min-height: 501px) { #panneau-options label.vitesse { display: none; } }
 #tuiles svg { width: 26px; height: 26px; }
