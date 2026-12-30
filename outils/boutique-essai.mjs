@@ -91,7 +91,7 @@ globalThis.fetch = async (u, o = {}) => {
   if (url.host !== 'api.stripe.com') return vrai(u, o);
   const [, , genre, a, b] = url.pathname.split('/'), corps = o.body && Object.fromEntries(new URLSearchParams(o.body));
   if (genre === 'checkout') {
-    if (o.method !== 'POST' && !b) { const e = url.searchParams.get('customer_details[email]'), pi = url.searchParams.get('payment_intent'); return rep(200, { data: Object.values(sessions).filter((x) => (e ? x.customer_details.email === e : x.payment_intent === pi)).map((x) => (url.searchParams.get('expand[]') ? { ...x, payment_intent: paiements[x.payment_intent] ?? null } : x)), has_more: false }); }
+    if (o.method !== 'POST' && !b) { const e = url.searchParams.get('customer_details[email]'), pi = url.searchParams.get('payment_intent'); return rep(200, { data: Object.values(sessions).filter((x) => (e ? x.customer_details.email === e : !pi || x.payment_intent === pi)).map((x) => (url.searchParams.get('expand[]') ? { ...x, payment_intent: paiements[x.payment_intent] ?? null } : x)), has_more: false }); }
     if (o.method === 'POST' && b) { if (sessions[b].status !== 'open') return rep(400, {}); sessions[b].status = 'expired'; return rep(200, sessions[b]); }
     if (o.method !== 'POST') return sessions[b] ? rep(200, sessions[b]) : rep(404, {});
     const id = `cs_test_${randomBytes(20).toString('hex')}`;

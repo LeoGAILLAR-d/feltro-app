@@ -1,4 +1,4 @@
-export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, brancher, admin, plat }) {
+export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, brancher, decrire, admin, plat }) {
   const MINUTES = 10, ESSAIS = 5, AN = 365 * 86400000, MOIS = 30 * 86400000, POIDS = 300000;
   // Refusés par jsonb : caractère nul et demi-caractères.
   const INTERDIT = /\\u(0000|d[89a-f])/i;
@@ -60,22 +60,22 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (!(await memeSecret(essai.sceau, await sceau(env, `code|${h}|${code}`)))) return rep(403, { erreur: Number(essai.essais) >= ESSAIS ? 'expire' : 'faux' });
     if (!(await sql(env, 'delete from feltro.codes where id = $1 and sceau = $2 returning id', id, essai.sceau)).length) return rep(403, { erreur: 'expire' });
     const nouveau = (await sql(env, 'insert into feltro.comptes (id, email, cree) values ($1, $2, $3) on conflict (id) do nothing returning id', id, email.toLowerCase(), Date.now())).length > 0;
-    return rep(200, { jeton: await jeton(env, h), nouveau, ...(await sienne(env, email, d.activation, 'activer')) });
+    return rep(200, { jeton: await jeton(env, h), nouveau, ...(await sienne(env, email, d.activation, 'activer', decrire(requete))) });
   }
 
-  async function sienne(env, email, activation, action) {
+  async function sienne(env, email, activation, action, quoi) {
     const { cles, incomplet } = await admin.clesDe(env, email), cle = choisir(cles);
     if (!cle) return incomplet ? { souci: 'service' } : {};
-    const [, corps] = await brancher(env, cle.cle, activation, action, true).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
+    const [, corps] = await brancher(env, cle.cle, activation, action, quoi, true).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
     return corps.valide ? { licence: { cle: cle.cle, activation: corps.activation, fin: corps.fin || 0 } } : { souci: corps.raison || 'service' };
   }
   const courrielDe = async (env, h) => (await sql(env, 'select email from feltro.comptes where id = $1', prive(h)))[0]?.email;
 
   // Sans licence ni souci : le compte n'en a pas, ou plus (remboursement).
-  async function licence(env, d) {
+  async function licence(env, d, requete) {
     const h = await lireJeton(env, d.jeton);
     if (!h) return rep(401, { erreur: 'session' });
-    return rep(200, await sienne(env, await courrielDe(env, h), d.activation, 'reprendre'));
+    return rep(200, await sienne(env, await courrielDe(env, h), d.activation, 'reprendre', decrire(requete)));
   }
 
   // Billet d'achat : 30 minutes, sert seulement à payer pour ce compte.
@@ -137,11 +137,18 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (action === 'code') return demanderCode(env, d, requete);
     if (action === 'entrer') return entrer(env, d, requete);
     if (action === 'progres') return progres(env, d);
-    if (action === 'licence') return licence(env, d);
+    if (action === 'licence') return licence(env, d, requete);
     if (action === 'acheter') return acheter(env, d);
     if (action === 'supprimer') return supprimer(env, d);
     return rep(404, { erreur: 'introuvable' });
   }
 
-  return { api, lireBillet, noterAchat };
+  // Pour l'administration : jamais la progression.
+  // shortcut: les 2 000 comptes les plus récents, compter par jour dans la base au-delà.
+  async function lister(env) {
+    const l = await sql(env, 'select email, cree, maj, count(*) over() as total from feltro.comptes order by cree desc limit 2000');
+    return { total: Number(l[0]?.total ?? 0), liste: l.map((c) => ({ email: c.email, cree: Number(c.cree), vu: Number(c.maj) })) };
+  }
+
+  return { api, lireBillet, noterAchat, lister };
 }

@@ -29,7 +29,7 @@ globalThis.fetch = async (u, o = {}) => {
   if (o.headers.Authorization !== 'Bearer sk_test_x' || !o.headers['Stripe-Version']) return rep(401, {});
   const [, , genre, a, b] = url.pathname.split('/'), corps = o.body && Object.fromEntries(new URLSearchParams(o.body));
   if (genre === 'checkout') {
-    if (o.method !== 'POST' && !b) { const e = url.searchParams.get('customer_details[email]'), id = url.searchParams.get('payment_intent'); return rep(200, { data: structuredClone(Object.values(cs).filter((x) => (e ? x.customer_details.email === e : x.payment_intent === id)).map((x) => (url.searchParams.get('expand[]') ? { ...x, payment_intent: pi[x.payment_intent] ?? null } : x))), has_more: false }); }
+    if (o.method !== 'POST' && !b) { const e = url.searchParams.get('customer_details[email]'), id = url.searchParams.get('payment_intent'); return rep(200, { data: structuredClone(Object.values(cs).filter((x) => (e ? x.customer_details.email === e : !id || x.payment_intent === id)).map((x) => (url.searchParams.get('expand[]') ? { ...x, payment_intent: pi[x.payment_intent] ?? null } : x))), has_more: false }); }
     if (o.method === 'POST' && b) { if (cs[b].status !== 'open') return rep(400, {}); cs[b].status = 'expired'; return rep(200, cs[b]); }
     if (o.method !== 'POST') return cs[b] ? rep(200, url.searchParams.get('expand[]') ? { ...cs[b], payment_intent: pi[cs[b].payment_intent] ?? null } : cs[b]) : rep(404, {});
     const repete = Object.values(cs).find((x) => x.unique === o.headers['Idempotency-Key']);
@@ -394,6 +394,19 @@ ok('clé offerte : bloquée après 10 activations, comme un achat', y2[0] === 40
 z2 = await agir('liberer', { id: zoe.id });
 const libre = (await lic('activer', { cle: zoe.cle }))[1];
 ok('libérer les appareils', z2[0] === 200 && z2[1].ligne.appareils === 0 && libre.valide && !(await lic('verifier', { cle: zoe.cle, activation: appareils[5] }))[1].valide);
+ok('historique : 10 appareils libérés gardés, le nouveau actif', z2[1].ligne.liste.length === 10 && z2[1].ligne.liste.every((d) => d.etat === 'Libéré' && d.fin && d.t) && (await tableau()).lignes.find((y) => y.id === zoe.id).liste.filter((d) => d.etat === 'Actif').length === 1);
+const FF = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', EDGE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0';
+const depuis = async (ua, origin, cle) => (await (await r(W, 'POST', '/api/licence/activer', { body: JSON.stringify({ cle }), headers: { 'user-agent': ua, origin } }, adm)).json()).activation;
+const premiere = await depuis(FF, ORIGINE, cleAchat), seconde = await depuis(EDGE, 'http://localhost:5400', cleAchat);
+tab = await tableau();
+const anaVue = tab.lignes.find((y) => y.origine === 'Achat');
+ok('historique : système, navigateur et appli, sans version ni numéro d\'appareil', anaVue.liste.map((d) => d.quoi).sort().join('|') === 'Windows, Edge, appli Feltro|Windows, Firefox' && ![premiere, seconde].some((k) => JSON.stringify(tab).includes(k)) && !JSON.stringify([...CLES.m]).includes('140'));
+ok('achat : appareils libérés, historique gardé', (await agir('liberer', { id: idAchat.slice(3) }))[1].ligne.liste.filter((d) => d.etat === 'Libéré' && d.quoi).length === 2 && (await tableau()).lignes.find((y) => y.origine === 'Achat').appareils === 0);
+ok('statistiques : montant, comptes sans progression, paiements ouverts', anaVue.montant === 2900 && anaVue.rendu === 0 && tab.comptes.total === tab.comptes.liste.length && tab.comptes.total > 0 && !JSON.stringify(tab.comptes).includes('progres') && tab.caisse.payes >= 1 && tab.caisse.commences >= tab.caisse.payes && tab.visites === null && tab.retours === null);
+await envoyer(avis, { e: adm }); await envoyer({ ...avis, genre: 'constructor', texte: 'Un autre message' }, { e: adm });
+tab = await tableau();
+ok('retours comptés par genre, sans le message', tab.retours.probleme === 1 && tab.retours.autre === 1 && !JSON.stringify([...CLES.m]).includes('Un autre message'));
+mails = [];
 z2 = await agir('couper', { id: zoe.id });
 y2 = await lic('verifier', { cle: zoe.cle, activation: libre.activation });
 ok('coupure d\'une clé offerte puis refus', z2[1].ligne.etat === 'Coupée' && y2[0] === 403 && y2[1].valide === false && y2[1].raison === 'annulee' && (await lic('activer', { cle: zoe.cle }))[1].raison === 'annulee');

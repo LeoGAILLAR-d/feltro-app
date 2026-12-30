@@ -288,6 +288,17 @@ async function venus(env, du, au) {
   return r && CANAUX.map((c) => `${c} ${r.filter((x) => x.dimensions?.clientRequestPath === `/de/${c}`).reduce((t, x) => t + x.count, 0)}`).join(', ');
 }
 
+// Totaux anonymes de Cloudflare sur 7 jours, sa durée de garde. Rien si le jeton n'est pas posé.
+async function visites(env) {
+  if (!env.CF_ANALYTICS_TOKEN || !env.CF_ZONE_ID) return null;
+  const au = Date.now(), du = au - 7 * JOUR * 1000;
+  const [pages, appli, canaux] = await Promise.all([
+    mesurer(env, du, au, { edgeResponseStatus: 200, edgeResponseContentTypeName: 'html' }, 'count sum { visits } dimensions { date }', 10),
+    mesure(env, du, au, { clientRequestPath: '/app/sw.js' }, 'count'), venus(env, du, au),
+  ]);
+  return { jours: (pages ?? []).map((x) => ({ jour: x.dimensions?.date, visites: x.sum?.visits ?? 0, pages: x.count })), appli: appli?.count ?? 0, canaux };
+}
+
 async function memeSecret(a, b) {
   const [x, y] = (await Promise.all([a, b].map((t) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))))).map((t) => new Uint8Array(t));
   return x.reduce((ecart, o, i) => ecart | (o ^ y[i]), 0) === 0;
@@ -382,6 +393,7 @@ async function retour(requete, env) {
     envoi = (async () => {
       if (!(await reserver(env, 1))) return false;
       await poster(env, unique, message);
+      await admin.compterRetour(env, Object.hasOwn(GENRES, d.genre) ? d.genre : 'autre').catch((e) => console.error('compte retours', e.message));
       return true;
     })().catch((e) => { passage.rendre(); throw e; }).finally(() => enCours.delete(unique));
     enCours.set(unique, envoi);
@@ -400,15 +412,23 @@ async function achetee(env, cle) {
   };
 }
 
+// Type d'appareil et navigateur seulement : ni version, ni modèle, ni adresse IP.
+const SYSTEMES = [[/iPad/, 'iPad'], [/iPhone/, 'iPhone'], [/Android/, 'Android'], [/CrOS/, 'Chromebook'], [/Windows/, 'Windows'], [/Macintosh/, 'Mac'], [/Linux/, 'Linux']];
+const NAVIGATEURS = [[/Edg/, 'Edge'], [/OPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']];
+function decrire(requete) {
+  const ua = requete.headers.get('user-agent') || '', nommer = (l) => l.find(([r]) => r.test(ua))?.[1], origine = requete.headers.get('origin') || '';
+  return [nommer(SYSTEMES), nommer(NAVIGATEURS), origine.startsWith('http://localhost:') && origine !== new URL(requete.url).origin && 'appli Feltro'].filter(Boolean).join(', ');
+}
+
 async function licence(action, requete, env) {
   if (!env.SECRET_LICENCES) return json(503, { erreur: 'non configuré' }, PARTAGE);
   const demande = JSON.parse((await requete.text()).slice(0, 2000));
   if (!plat(demande)) return json(400, { erreur: 'demande illisible' }, PARTAGE);
-  const [code, corps] = await brancher(env, demande.cle, demande.activation, action);
+  const [code, corps] = await brancher(env, demande.cle, demande.activation, action, decrire(requete));
   return json(code, corps, PARTAGE);
 }
 // « parCompte » : adresse d'achat prouvée par un code. Les plus vieux appareils laissent la place, au lieu de bloquer un client.
-async function brancher(env, cle, activation, action = 'activer', parCompte = false) {
+async function brancher(env, cle, activation, action, quoi, parCompte = false) {
   const saisie = String(cle ?? '').replace(/\s/g, ''), offerte = !!admin.ident(saisie);
   if (offerte ? !env.CLES : !env.STRIPE_SECRET_KEY) return [503, { erreur: 'non configuré' }];
   const fiche = await (offerte ? admin.offerte(env, saisie) : achetee(env, saisie));
@@ -422,7 +442,7 @@ async function brancher(env, cle, activation, action = 'activer', parCompte = fa
   if (action === 'reprendre' && liste.length >= ACTIFS) return [403, { valide: false, raison: 'appareils' }];
   if (liste.length >= ACTIVATIONS) {
     if (!parCompte) return [403, { valide: false, raison: 'appareils' }];
-    for (const vieux of liste.slice(0, liste.length - ACTIVATIONS + 1)) await fiche.retirer(vieux);
+    for (const vieux of liste.slice(0, liste.length - ACTIVATIONS + 1)) { await fiche.retirer(vieux); await admin.remplacer(env, saisie, vieux); }
   }
   const id = hexa(crypto.getRandomValues(new Uint8Array(6)));
   const apres = await fiche.ajouter(id);
@@ -430,11 +450,12 @@ async function brancher(env, cle, activation, action = 'activer', parCompte = fa
     await fiche.retirer(id);
     return [403, { valide: false, raison: 'appareils' }];
   }
+  await admin.noter(env, saisie, id, quoi);
   return [200, { valide: true, activation: id, fin }];
 }
 
-const admin = administration({ CONFIG, MOTS, esc, page, courrier, stripe, lirePaiement, versCle, annule, activations, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, plat });
-const espace = comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, brancher, admin, plat });
+const admin = administration({ CONFIG, MOTS, esc, page, courrier, stripe, lirePaiement, versCle, annule, activations, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, plat, visites, listerComptes: (env) => espace.lister(env) });
+const espace = comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, brancher, decrire, admin, plat });
 
 const aiguiller = async (requete, env, ctx) => {
     const url = new URL(requete.url), l = url.searchParams.get('l') === 'en' ? 'en' : 'fr', route = `${requete.method} ${url.pathname}`, partage = url.pathname.startsWith('/api/licence/') || url.pathname.startsWith('/api/compte/') || url.pathname === '/api/retour';

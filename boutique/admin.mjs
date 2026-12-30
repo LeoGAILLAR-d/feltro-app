@@ -1,4 +1,4 @@
-export default function administration({ CONFIG, MOTS, esc, page, courrier, stripe, lirePaiement, versCle, annule, activations, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, plat }) {
+export default function administration({ CONFIG, MOTS, esc, page, courrier, stripe, lirePaiement, versCle, annule, activations, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, plat, visites, listerComptes }) {
   const SESSION = 8 * 3600000, ATTENTE = 15 * 60000, ESSAIS = 5, APPAREILS = 5, COOKIE = 'feltro_admin';
   const OFFERTE = /^FELTRO-(OFFERT_[0-9a-f]{16})-[0-9a-f]{16}$/, ADRESSE = /^[!-~]+@[!-~]+\.[!-~]+$/, INTERDIT = /[,;<>"\\]/;
   const adresse = (x) => { const a = String(x ?? '').trim(); return a.length <= 150 && ADRESSE.test(a) && !INTERDIT.test(a) && a.split('@').length === 2 ? a : ''; };
@@ -18,7 +18,35 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
     return f && { ...f, appareils: (await env.CLES.get(`a:${id}`, 'json')) ?? {} };
   }
   const ranger = (env, id, { nom, email, cree, fin, coupee, langue }) => { const f = { nom, email, cree, fin, coupee, langue }; return env.CLES.put(`k:${id}`, JSON.stringify(f), { metadata: f }); };
-  const rangerAppareils = (env, id, d) => env.CLES.put(`a:${id}`, JSON.stringify(d), { metadata: { n: Math.min(APPAREILS, activations({ metadata: d }).length) } });
+  const rangerAppareils = (env, id, d) => env.CLES.put(`a:${id}`, JSON.stringify(d), { metadata: { d } });
+  // Un rang par appareil et par clé, relu en une seule liste KV. Un appareil retiré est oublié au bout d'un an.
+  const ecrireAppareil = (env, id, appareil, f) => env.CLES.put(`h:${id}:${appareil}`, JSON.stringify(f), { metadata: f, ...(f.fin && { expirationTtl: 365 * 86400 }) });
+  const sansGener = (tache) => tache.catch((e) => console.error('historique', e.message));
+  const noter = async (env, cle, appareil, quoi) => { if (env.CLES) await sansGener(ecrireAppareil(env, cle.split('-')[1], appareil, { t: Date.now(), quoi })); };
+  const clore = (env, id, appareil, motif, t = 0) => sansGener((async () => ecrireAppareil(env, id, appareil, { t, ...(await env.CLES.get(`h:${id}:${appareil}`, 'json')), fin: Date.now(), motif }))());
+  const remplacer = async (env, cle, appareil) => { if (env.CLES) await clore(env, cle.split('-')[1], appareil, 'remplace'); };
+  async function historique(env, id = '') {
+    const parCle = new Map();
+    for (const k of env.CLES ? await toutes(env, id ? `h:${id}:` : 'h:') : []) {
+      const [, cle, appareil] = k.name.split(':');
+      if (!parCle.has(cle)) parCle.set(cle, new Map());
+      parCle.get(cle).set(appareil, k.metadata ?? {});
+    }
+    return parCle;
+  }
+  function appareilsDe(d, notes = new Map()) {
+    const places = activations({ metadata: d });
+    return [
+      ...places.map((a, i) => ({ t: Number(d[`d_${a}`]), quoi: notes.get(a)?.quoi || '', etat: i >= places.length - APPAREILS ? 'Actif' : 'Remplacé', fin: 0 })),
+      ...[...notes].filter(([a]) => !places.includes(a)).map(([, f]) => ({ t: f.t || 0, quoi: f.quoi || '', etat: f.motif === 'remplace' ? 'Remplacé' : 'Libéré', fin: f.fin || 0 })),
+    ].sort((a, b) => b.t - a.t);
+  }
+  // shortcut: deux retours reçus au même instant peuvent n'en compter qu'un, passer à la base si le total doit être exact.
+  async function compterRetour(env, genre) {
+    if (!env.CLES) return;
+    const n = (await env.CLES.get('n:retours', 'json')) ?? { depuis: Date.now() };
+    await env.CLES.put('n:retours', JSON.stringify({ ...n, [genre]: (n[genre] || 0) + 1 }));
+  }
   const finie = (f) => !!(f.fin && f.fin <= Date.now());
 
   async function offerte(env, cle) {
@@ -65,36 +93,59 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
     throw new Error('trop de paiements');
   }
 
-  const ligneAchat = async (env, p) => {
+  const ligneAchat = async (env, p, notes) => {
     const debit = typeof p.latest_charge === 'object' && p.latest_charge ? p.latest_charge : {};
     const etat = annule({ ...p, latest_charge: debit, metadata: { ...p.metadata, coupee: '' } }) ? 'Remboursée' : p.metadata.coupee ? 'Coupée' : 'Active';
-    return { id: p.id.slice(3), cle: await versCle(env, p.id), nom: p.metadata.nom || debit.billing_details?.name || '', email: p.metadata.courriel || debit.billing_details?.email || '', origine: 'Achat', date: p.created * 1000, fin: 0, appareils: Math.min(APPAREILS, activations(p).length), etat, stripe: `https://dashboard.stripe.com/${/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY) ? 'test/' : ''}payments/${p.id}` };
+    return { id: p.id.slice(3), cle: await versCle(env, p.id), nom: p.metadata.nom || debit.billing_details?.name || '', email: p.metadata.courriel || debit.billing_details?.email || '', origine: 'Achat', date: p.created * 1000, fin: 0, coupee: Number(p.metadata.coupee) || 0, appareils: Math.min(APPAREILS, activations(p).length), liste: appareilsDe(p.metadata, notes), etat, montant: p.amount_received || 0, rendu: debit.amount_refunded ?? (debit.refunded ? p.amount_received : 0), litige: !!debit.disputed && p.metadata.litige !== 'gagne', pays: debit.billing_details?.address?.country || '', stripe: `https://dashboard.stripe.com/${/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY) ? 'test/' : ''}payments/${p.id}` };
   };
-  const ligneOfferte = async (env, id, f, appareils) => ({ id, cle: await versCle(env, `pi_${id}`), nom: f.nom, email: f.email, origine: 'Offerte', date: f.cree, fin: f.fin, appareils, etat: f.coupee ? 'Coupée' : finie(f) ? 'Terminée' : 'Active' });
+  const ligneOfferte = async (env, id, f, d, notes) => ({ id, cle: await versCle(env, `pi_${id}`), nom: f.nom, email: f.email, origine: 'Offerte', date: f.cree, fin: f.fin, coupee: f.coupee || 0, appareils: Math.min(APPAREILS, activations({ metadata: d }).length), liste: appareilsDe(d, notes), etat: f.coupee ? 'Coupée' : finie(f) ? 'Terminée' : 'Active' });
 
   const manqueOffertes = (env) => (!env.SECRET_LICENCES ? "Pour donner des clés, il manque le secret SECRET_LICENCES dans Cloudflare." : !env.CLES ? "Pour donner des clés, il manque l'espace de stockage : dans Cloudflare, projet feltro, Paramètres, ajouter une liaison KV nommée CLES, puis redéposer le site." : '');
 
+  // Pages de paiement ouvertes : le compte Stripe sert aussi à Lavis Studio, d'où le tri.
+  // shortcut: les 1 000 dernières pages de paiement, ranger les totaux dans la base au-delà.
+  async function caisse(env) {
+    const siennes = [];
+    let apres = '', complet = false;
+    for (let i = 0; i < 10 && !complet; i++) {
+      const r = await stripe(env, `checkout/sessions?${new URLSearchParams({ limit: '100', ...(apres && { starting_after: apres }) })}`);
+      siennes.push(...r.data.filter((s) => s.metadata?.produit === 'feltro'));
+      apres = r.data.at(-1)?.id;
+      complet = !r.has_more;
+    }
+    const payees = siennes.filter((s) => s.payment_status === 'paid'), sources = {};
+    for (const s of payees) { const x = s.custom_fields?.find((c) => c.key === 'source')?.dropdown?.value || 'sans'; sources[x] = (sources[x] || 0) + 1; }
+    return { commences: siennes.length, payes: payees.length, sources, complet };
+  }
+
   async function donnees(env) {
-    const alertes = [], lignes = [], mois = (t) => jour(t).slice(3);
+    const alertes = [], lignes = [], mois = (t) => jour(t).slice(3), stripePret = !!(env.STRIPE_SECRET_KEY && env.SECRET_LICENCES);
+    const essayerDe = (ou, tache, message) => tache().catch((e) => { console.error('admin', ou, e.message); if (message) alertes.push(message); return null; });
     let ventes = null;
+    const notes = (await essayerDe('historique', () => historique(env), "L'historique des appareils ne répond pas. Rechargez la page dans quelques minutes.")) ?? new Map();
     if (manqueOffertes(env)) alertes.push(manqueOffertes(env));
-    else {
-      try {
-        const [fiches, appareils] = await Promise.all([toutes(env, 'k:'), toutes(env, 'a:')]), n = new Map(appareils.map((k) => [k.name.slice(2), k.metadata?.n ?? 0]));
-        for (const k of fiches) if (k.metadata) lignes.push(await ligneOfferte(env, k.name.slice(2), k.metadata, n.get(k.name.slice(2)) ?? 0));
-      } catch (e) { console.error('admin kv', e.message); alertes.push('Les clés offertes ne répondent pas. Rechargez la page dans quelques minutes.'); }
-    }
-    if (!env.STRIPE_SECRET_KEY || !env.SECRET_LICENCES) alertes.push("Les achats ne sont pas affichés : Stripe n'est pas encore configuré.");
-    else {
-      try {
-        const liste = await paiements(env);
-        for (const p of liste) lignes.push(await ligneAchat(env, p));
-        const actuel = mois(Date.now());
-        ventes = lignes.filter((x) => x.origine === 'Achat' && x.etat !== 'Remboursée' && mois(x.date) === actuel).length;
-      } catch (e) { console.error('admin stripe', e.message); alertes.push('Stripe ne répond pas : les achats ne sont pas affichés.'); }
-    }
+    if (!stripePret) alertes.push("Les achats ne sont pas affichés : Stripe n'est pas encore configuré.");
+    const [, , comptes, caisses, retours, mails, vues] = await Promise.all([
+      !manqueOffertes(env) && essayerDe('kv', async () => {
+        const [fiches, appareils] = await Promise.all([toutes(env, 'k:'), toutes(env, 'a:')]), places = new Map(appareils.map((k) => [k.name.slice(2), k.metadata?.d]));
+        lignes.push(...await Promise.all(fiches.filter((k) => k.metadata).map(async (k) => {
+          const id = k.name.slice(2), d = places.has(id) ? places.get(id) ?? (await env.CLES.get(`a:${id}`, 'json')) ?? {} : {};
+          return ligneOfferte(env, id, k.metadata, d, notes.get(id));
+        })));
+      }, 'Les clés offertes ne répondent pas. Rechargez la page dans quelques minutes.'),
+      stripePret && essayerDe('stripe', async () => {
+        const achats = await Promise.all((await paiements(env)).map((p) => ligneAchat(env, p, notes.get(p.id.slice(3)))));
+        lignes.push(...achats);
+        ventes = achats.filter((x) => x.etat !== 'Remboursée' && mois(x.date) === mois(Date.now())).length;
+      }, 'Stripe ne répond pas : les achats ne sont pas affichés.'),
+      env.DATABASE_URL ? essayerDe('comptes', () => listerComptes(env), 'La base des comptes ne répond pas : les comptes ne sont pas affichés.') : null,
+      stripePret ? essayerDe('caisse', () => caisse(env)) : null,
+      env.CLES ? essayerDe('retours', () => env.CLES.get('n:retours', 'json')) : null,
+      env.CLES ? essayerDe('mails', async () => Number((await env.CLES.get(`mails:${new Date().toISOString().slice(0, 10)}`)) || 0)) : null,
+      essayerDe('visites', () => visites(env), 'Cloudflare ne répond pas : les visites ne sont pas affichées.'),
+    ]);
     lignes.sort((a, b) => b.date - a.date);
-    return { lignes, ventes, alertes, creer: !manqueOffertes(env), mail: !!(env.RESEND_API_KEY && CONFIG.expediteur) };
+    return { lignes, ventes, alertes, creer: !manqueOffertes(env), mail: envoyable(env), comptes, caisse: caisses, retours, mails, visites: vues, version: CONFIG.version || '', ouvert: !!CONFIG.ouvert };
   }
 
   const envoyable = (env) => !!(env.RESEND_API_KEY && CONFIG.expediteur);
@@ -120,7 +171,7 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
     const id = `OFFERT_${hexa(crypto.getRandomValues(new Uint8Array(8)))}`, cree = Date.now(), f = { nom, email, cree, fin: jours ? cree + jours * 86400000 : 0, coupee: 0, langue: d.langue === 'en' ? 'en' : 'fr' };
     await ranger(env, id, f);
     await indexer(env, email, id).catch((e) => console.error('admin index', e.message));
-    const ligne = await ligneOfferte(env, id, f, 0);
+    const ligne = await ligneOfferte(env, id, f, {});
     if (!d.envoyer) return reponse(200, { ligne, message: 'La clé est créée.' });
     try {
       if (!envoyable(env)) throw new Error('courrier non configuré');
@@ -132,22 +183,24 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
   async function agir(env, action, d) {
     const id = String(d.id ?? '');
     let ligne, ecrire, langue = 'fr';
+    const liberes = (places) => env.CLES && Promise.all(activations({ metadata: places }).map((a) => clore(env, id, a, 'libere', Number(places[`d_${a}`]))));
     if (/^OFFERT_[0-9a-f]{16}$/.test(id)) {
       if (manqueOffertes(env)) return echec(503, manqueOffertes(env));
       const f = await fiche(env, id);
       if (!f) return echec(404, 'Clé introuvable.');
-      const relire = async () => { const g = await fiche(env, id); return ligneOfferte(env, id, g, Math.min(APPAREILS, activations({ metadata: g.appareils }).length)); };
+      const relire = async () => { const g = await fiche(env, id); return ligneOfferte(env, id, g, g.appareils, (await historique(env, id)).get(id)); };
       ligne = await relire();
       langue = f.langue === 'en' ? 'en' : 'fr';
       ecrire = async () => {
-        if (action === 'liberer') await rangerAppareils(env, id, {});
+        if (action === 'liberer') { await rangerAppareils(env, id, {}); await liberes(f.appareils); }
         else await ranger(env, id, { ...f, coupee: action === 'couper' ? Date.now() : 0 });
         return relire();
       };
     } else {
       const p = /^[A-Za-z0-9]{16,60}$/.test(id) && env.STRIPE_SECRET_KEY && env.SECRET_LICENCES ? await lirePaiement(env, await versCle(env, `pi_${id}`)) : null;
       if (!p) return echec(404, 'Clé introuvable.');
-      ligne = await ligneAchat(env, p);
+      const lire = async (x) => ligneAchat(env, x, (await historique(env, id)).get(id));
+      ligne = await lire(p);
       if (action === 'renvoyer') {
         const s = (await stripe(env, `checkout/sessions?${new URLSearchParams({ payment_intent: p.id, limit: '1' })}`))?.data?.[0];
         ligne.email = s?.customer_details?.email || ligne.email;
@@ -156,7 +209,8 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
       ecrire = async () => {
         const corps = action === 'liberer' ? Object.fromEntries(Object.keys(p.metadata).filter((k) => /^d_[0-9a-f]{12}$/.test(k)).map((k) => [`metadata[${k}]`, ''])) : { 'metadata[coupee]': action === 'couper' ? Date.now() : '' };
         if (Object.keys(corps).length) await stripe(env, `payment_intents/${p.id}`, corps);
-        return ligneAchat(env, await lirePaiement(env, ligne.cle));
+        if (action === 'liberer') await liberes(p.metadata);
+        return lire(await lirePaiement(env, ligne.cle));
       };
     }
     if (action === 'renvoyer') {
@@ -244,6 +298,64 @@ li{background:#fff;border:1px solid #ddd0c3;border-radius:14px;padding:16px;marg
 .seul .message{margin:0 0 14px}
 .statut{grid-column:1/-1}
 .statut .fin{font-size:14px;white-space:nowrap;margin-left:8px}
+nav{display:flex;gap:4px;margin-top:18px;border-bottom:1px solid #ddd0c3;overflow-x:auto}
+nav a{flex:none;padding:12px 14px;min-height:48px;font-weight:600;color:#5a5052;text-decoration:none;border-bottom:3px solid transparent}
+nav a[aria-current]{color:#171314;border-color:#a81c38}
+.tuiles{display:grid;gap:12px;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:24px}
+.tuile{background:#fff;border:1px solid #ddd0c3;border-radius:14px;padding:16px}
+.tuile b{display:block;font-size:14px;font-weight:600;color:#5a5052}
+.tuile strong{display:block;font-size:30px;line-height:1.2;font-weight:600;margin:4px 0;white-space:nowrap}
+.tuile span{display:block;font-size:14px;color:#5a5052}
+.periode{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+.periode [aria-pressed=true]{background:#124c55;color:#fff}
+.cartes{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.carte{background:#fff;border:1px solid #ddd0c3;border-radius:14px;padding:18px}
+.carte h3{font-size:17px;font-weight:600;line-height:1.3}
+.carte .sous{font-size:14px;color:#5a5052}
+.graphe{position:relative;height:150px;margin:26px 0 24px;border-bottom:1px solid #9d8f82}
+.graphe .haut,.graphe .bout{position:absolute;font-size:13px;color:#5a5052;white-space:nowrap}
+.graphe .haut{top:-20px;left:0}
+.graphe .regle{position:absolute;inset:0 0 auto;border-top:1px solid #ece4da}
+.graphe .bout{top:calc(100% + 3px)}
+.graphe .bout.droite{right:0}
+.colonnes{position:absolute;inset:0;display:flex}
+.colonne{flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 1px}
+.colonne i{display:block;width:100%;max-width:24px;background:#a81c38;border-radius:4px 4px 0 0}
+.colonne:hover{background:#f6f1ea}
+.bulle{position:absolute;bottom:calc(100% + 2px);background:#171314;color:#f6f1ea;font-size:14px;padding:3px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:1}
+details{font-size:15px}
+summary{cursor:pointer;color:#124c55;font-weight:600;min-height:44px;display:flex;align-items:center}
+summary::before{content:"+";width:1em}
+details[open]>summary::before{content:"\2212"}
+.barre{margin-top:12px;font-size:15px}
+.barre div{display:flex;justify-content:space-between;gap:10px}
+.barre i{display:block;height:8px;min-width:4px;margin-top:4px;background:#a81c38;border-radius:0 4px 4px 0}
+.fait{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ece4da;font-size:15px}
+.fait b{font-weight:600;text-align:right}
+.note{margin-top:10px;font-size:14px;color:#5a5052}
+.journal{grid-column:1/-1}
+.defile{overflow:auto;max-height:260px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+.grand{background:#fff;border:1px solid #ddd0c3;border-radius:14px;margin-top:14px;padding:4px 18px}
+.grand[hidden]{display:none}
+th{text-align:left;font-size:13px;color:#5a5052}
+th,td{padding:10px 12px 10px 0;border-bottom:1px solid #ece4da;vertical-align:top;overflow-wrap:anywhere}
+tr:last-child td{border-bottom:0}
+@media (max-width:1100px){.tuiles{grid-template-columns:repeat(3,minmax(0,1fr))}.cartes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){
+.tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tuile{padding:12px}
+.tuile strong{font-size:25px}
+.cartes{grid-template-columns:minmax(0,1fr)}
+nav{justify-content:space-between;gap:0}
+nav a{padding:12px 6px;font-size:15px}
+li{column-gap:8px;padding:14px}
+.empile thead{display:none}
+.empile tr{display:block;padding:10px 0;border-bottom:1px solid #ece4da}
+.empile tr:last-child{border:0}
+.empile td{display:flex;justify-content:space-between;gap:16px;padding:3px 0;border:0;text-align:right}
+.empile td::before{content:attr(data-titre);color:#5a5052;text-align:left;flex:none}
+}
 @media (min-width:1000px){
 li{grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 80px 100px 90px 140px;align-items:start}
 .statut{grid-column:auto}
@@ -256,7 +368,7 @@ li{grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) 80px 100px 90px 140px;ali
   const CLIENT = String.raw`(() => {
 const $ = (s) => document.querySelector(s);
 const el = (nom, classe, texte) => { const e = document.createElement(nom); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; };
-let lignes = [], ventes = null, mail = false;
+let lignes = [], ventes = null, mail = false, tout = {}, periode = '30';
 const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
 const simple = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const appel = async (chemin, corps) => {
@@ -275,7 +387,131 @@ const bouton = (texte, action, classe) => { const b = el('button', 'petit' + (cl
 const info = (titre, contenu) => { const d = el('div', 'info'); d.append(el('b', '', titre), contenu); return d; };
 function resume() {
   const n = lignes.filter((x) => x.etat === 'Active').length;
-  $('#resume').textContent = n + (n > 1 ? ' clés actives' : ' clé active') + (ventes === null ? '' : ', ' + ventes + (ventes > 1 ? ' ventes' : ' vente') + ' ce mois-ci') + '.';
+  $('#resume').textContent = n + (n > 1 ? ' licences actives' : ' licence active') + (ventes === null ? '' : ', ' + ventes + (ventes > 1 ? ' ventes' : ' vente') + ' ce mois-ci') + '.';
+  apercu(); journal(); clients();
+}
+const euros = (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: c % 100 ? 2 : 0 });
+const somme = (l, f) => l.reduce((t, x) => t + f(x), 0);
+const pluriel = (n, mot) => n.toLocaleString('fr-FR') + ' ' + mot + (n > 1 ? 's' : '');
+const cleJour = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+const compter = (l) => { const m = new Map(); for (const x of l) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
+const heure = (t) => (t ? new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }) : 'Date inconnue');
+const DECRIT = 'Appareil non précisé';
+function carte(titre, sous, ...contenu) { const c = el('section', 'carte'); c.append(el('h3', '', titre), ...(sous ? [el('p', 'sous', sous)] : []), ...contenu); return c; }
+function tuile(titre, valeur, detail) { const t = el('div', 'tuile'); t.append(el('b', '', titre), el('strong', '', valeur), el('span', '', detail)); return t; }
+function table(titres, rangs, classe) {
+  const t = el('table', classe || ''), h = el('thead'), b = el('tbody'), r = el('tr');
+  r.append(...titres.map((x) => { const c = el('th', '', x); c.scope = 'col'; return c; }));
+  h.append(r);
+  b.append(...rangs.map((rang) => { const l = el('tr'); l.append(...rang.map((x, i) => { const c = el('td', '', typeof x === 'object' ? undefined : String(x)); c.dataset.titre = titres[i]; if (typeof x === 'object') c.append(x); return c; })); return l; }));
+  t.append(h, b);
+  return t;
+}
+// Les jours ou les mois de la période choisie, du plus ancien au plus récent.
+function cases() {
+  const [a, m, j] = cleJour(Date.now()).split('-').map(Number);
+  if (periode === 'an') return Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(a, m - 12 + i, 1)); return { cle: d.toISOString().slice(0, 7), nom: d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }; });
+  return Array.from({ length: Number(periode) }, (_, i) => { const d = new Date(Date.UTC(a, m - 1, j - Number(periode) + 1 + i)); return { cle: d.toISOString().slice(0, 10), nom: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }) }; });
+}
+function graphe(titre, dates, mot, vide) {
+  const l = cases().map((c) => ({ ...c, n: 0 })), par = new Map(l.map((c) => [c.cle, c]));
+  for (const t of dates) { const c = par.get(cleJour(t).slice(0, periode === 'an' ? 7 : 10)); if (c) c.n++; }
+  const total = somme(l, (c) => c.n), max = Math.max(...l.map((c) => c.n));
+  if (!total) return carte(titre, '', el('p', 'note', vide + ' sur cette période.'));
+  const g = el('div', 'graphe'), cols = el('div', 'colonnes'), bulle = el('div', 'bulle');
+  g.setAttribute('role', 'img');
+  g.setAttribute('aria-label', titre + ' : ' + pluriel(total, mot) + ' sur la période, ' + max + ' au plus en une fois.');
+  bulle.hidden = true;
+  l.forEach((c, i) => {
+    const col = el('div', 'colonne'), barre = el('i');
+    barre.style.height = (c.n / max) * 100 + '%';
+    col.append(barre);
+    const montrer = () => { bulle.textContent = c.nom + ' : ' + c.n; bulle.hidden = false; const cote = i < l.length / 2; bulle.style.left = cote ? (i / l.length) * 100 + '%' : 'auto'; bulle.style.right = cote ? 'auto' : ((l.length - 1 - i) / l.length) * 100 + '%'; };
+    col.addEventListener('pointerenter', montrer);
+    col.addEventListener('pointerleave', () => { bulle.hidden = true; });
+    cols.append(col);
+  });
+  g.append(el('div', 'regle'), el('span', 'haut', String(max)), cols, el('span', 'bout', l[0].nom), el('span', 'bout droite', l.at(-1).nom), bulle);
+  const d = el('details'), z = el('div', 'defile');
+  z.append(table([periode === 'an' ? 'Mois' : 'Jour', 'Nombre'], l.filter((c) => c.n).reverse().map((c) => [c.nom, c.n])));
+  d.append(el('summary', '', 'Voir les chiffres'), z);
+  return carte(titre, pluriel(total, mot) + ' sur la période', g, d);
+}
+function barres(titre, sous, paires, vide) {
+  if (!paires.length) return carte(titre, '', el('p', 'note', vide));
+  const max = Math.max(...paires.map((p) => p[1]));
+  return carte(titre, sous, ...paires.slice(0, 8).map(([nom, n]) => { const b = el('div', 'barre'), h = el('div'), i = el('i'); h.append(el('span', '', nom), el('b', '', n.toLocaleString('fr-FR'))); i.style.width = (n / max) * 100 + '%'; b.append(h, i); return b; }));
+}
+const faits = (titre, sous, paires, note) => carte(titre, sous, ...paires.map(([a, b]) => { const d = el('div', 'fait'); d.append(el('span', '', a), el('b', '', String(b))); return d; }), ...(note ? [el('p', 'note', note)] : []));
+const appareils = () => lignes.flatMap((x) => x.liste.map((a) => ({ ...a, x })));
+function apercu() {
+  const achats = lignes.filter((x) => x.origine === 'Achat'), offertes = lignes.filter((x) => x.origine === 'Offerte'), actives = (l) => l.filter((x) => x.etat === 'Active');
+  const recents = (l, f) => l.filter((x) => f(x) > Date.now() - 30 * 86400000).length, vus = appareils(), enService = vus.filter((a) => a.etat === 'Actif' && a.x.etat === 'Active');
+  const encaisse = somme(achats, (x) => x.montant), rendu = somme(achats, (x) => x.rendu), sans = ventes === null, c = tout.comptes, k = tout.caisse, v = tout.visites, rt = tout.retours;
+  const mois = (n) => '+' + n + ' en 30 jours', absent = 'Indisponible';
+  $('#tuiles').replaceChildren(
+    tuile('Encaissé', sans ? '–' : euros(encaisse - rendu), sans ? absent : 'remboursements déduits'),
+    tuile('Ventes', sans ? '–' : String(achats.length), sans ? absent : mois(recents(achats, (x) => x.date))),
+    tuile('Comptes', c ? c.total.toLocaleString('fr-FR') : '–', c ? mois(recents(c.liste, (x) => x.cree)) : absent),
+    tuile('Licences achetées', sans ? '–' : String(actives(achats).length), sans ? absent : 'actives'),
+    tuile('Clés offertes', String(actives(offertes).length), 'actives sur ' + offertes.length),
+    tuile('Appareils', String(enService.length), 'actifs, ' + mois(recents(vus, (a) => a.t))));
+  document.querySelectorAll('.periode button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.p === periode));
+  $('#graphes').replaceChildren(
+    sans ? carte('Ventes', '', el('p', 'note', 'Stripe ne répond pas ou n’est pas configuré.')) : graphe('Ventes', achats.map((x) => x.date), 'vente', 'Aucune vente'),
+    c ? graphe('Nouveaux comptes', c.liste.map((x) => x.cree), 'compte', 'Aucun nouveau compte') : carte('Nouveaux comptes', '', el('p', 'note', 'La base des comptes ne répond pas.')),
+    graphe('Appareils activés', vus.map((a) => a.t).filter(Boolean), 'activation', 'Aucune activation'));
+  const pays = (x) => { try { return new Intl.DisplayNames('fr', { type: 'region' }).of(x); } catch { return x; } };
+  const SOURCES = { relation: 'Une relation', google: 'Google', video: 'Une vidéo', forum: 'Un forum', autre: 'Autre', sans: 'Sans réponse' };
+  const connus = enService.map((a) => a.quoi).filter(Boolean), inconnus = enService.length - connus.length;
+  const cartes = [
+    sans ? null : faits('Paiements', 'Depuis l’ouverture', [
+      ...(k ? [['Pages de paiement ouvertes', k.commences + (k.complet ? '' : ' ou plus')], ['Payées', k.payes + (k.commences ? ' (' + Math.round((k.payes / k.commences) * 100) + ' %)' : '')]] : []),
+      ['Encaissé, avant remboursements', euros(encaisse)], ['Remboursé', euros(rendu)], ['Litiges en cours', achats.filter((x) => x.litige).length]], 'Les frais de Stripe ne sont pas déduits.'),
+    barres('Appareils en service', connus.length ? 'Système et navigateur' : '', compter(connus), 'Aucun appareil décrit pour le moment. Le type est noté à chaque nouvelle activation, depuis le 30/12/2026.'),
+    sans ? null : barres('Pays des acheteurs', 'Selon Stripe', compter(achats.map((x) => (x.pays ? pays(x.pays) : 'Non précisé'))), 'Aucune vente pour le moment.'),
+    k ? barres('Comment ils ont connu Feltro', 'Réponse facultative au paiement', Object.entries(k.sources).map(([a, n]) => [SOURCES[a] || a, n]).sort((a, b) => b[1] - a[1]), 'Aucune vente pour le moment.') : null,
+    faits('Clés offertes', '', [['Actives', actives(offertes).length], ['Jamais utilisées', actives(offertes).filter((x) => !x.liste.length).length], ['Terminées', offertes.filter((x) => x.etat === 'Terminée').length], ['Coupées', offertes.filter((x) => x.etat === 'Coupée').length]]),
+    rt ? faits('Retours reçus', 'Depuis le ' + jour(rt.depuis), [['Problèmes', rt.probleme || 0], ['Idées', rt.idee || 0], ['Autres', rt.autre || 0]], 'Les messages arrivent par e-mail.') : carte('Retours reçus', '', el('p', 'note', 'Aucun depuis le début du comptage, le 30/12/2026. Les messages d’avant sont dans votre boîte e-mail.')),
+    v ? faits('Visites du site', '7 derniers jours, robots compris', [['Visites', somme(v.jours, (x) => x.visites).toLocaleString('fr-FR')], ['Pages vues', somme(v.jours, (x) => x.pages).toLocaleString('fr-FR')], ['Ouvertures de l’application', v.appli.toLocaleString('fr-FR')]], v.canaux ? 'Venus de : ' + v.canaux + '.' : '') : carte('Visites du site', '', el('p', 'note', 'Pas encore reliées : il manque le jeton de lecture de Cloudflare.')),
+    faits('Service', '', [['E-mails envoyés aujourd’hui', tout.mails === null || tout.mails === undefined ? absent : tout.mails + ' sur 80'], ['Vente', tout.ouvert ? 'Ouverte' : 'Fermée'], ['Version en ligne', tout.version || absent]], 'Les confirmations d’achat ne sont pas comptées dans les e-mails.'),
+  ];
+  if (connus.length && inconnus) cartes[1].append(el('p', 'note', pluriel(inconnus, 'appareil') + ' sans type : activation antérieure au 30/12/2026.'));
+  $('#details').replaceChildren(...cartes.filter(Boolean));
+}
+const etiquette = (e) => el('span', 'etat ' + ({ Actif: 'Active', Active: 'Active', Coupée: 'Coupée', Remboursée: 'Remboursée' }[e] || 'Terminée'), e);
+const etatAppareil = (a, x) => (a.etat === 'Actif' && x.etat !== 'Active' ? 'Clé ' + x.etat.toLowerCase() : a.etat);
+function remplir(zone, vide, champ, tous, texte, titres, rang, aucun) {
+  const q = simple($(champ).value.trim()), vues = tous.filter((x) => simple(texte(x)).includes(q));
+  $(zone).hidden = !vues.length;
+  $(zone).replaceChildren(table(titres, vues.slice(0, 300).map(rang), 'empile'));
+  dire($(vide), vues.length > 300 ? 'Les 300 plus récents sont affichés. Précisez la recherche pour voir les autres.' : vues.length ? '' : tous.length ? 'Aucun résultat pour cette recherche.' : aucun);
+}
+function journal() {
+  remplir('#journal', '#vide-journal', '#recherche-journal', appareils().sort((a, b) => b.t - a.t), (a) => [a.x.nom, a.x.email, a.x.cle, a.x.origine, a.quoi || DECRIT, etatAppareil(a, a.x), heure(a.t)].join(' '),
+    ['Activé le', 'Personne', 'Appareil', 'Clé', 'État'], (a) => [heure(a.t), a.x.nom || a.x.email || 'Sans nom', a.quoi || DECRIT, a.x.origine + ' …' + a.x.cle.slice(-6), etiquette(etatAppareil(a, a.x))], 'Aucune clé n’a encore été utilisée.');
+}
+function clients() {
+  const c = tout.comptes, par = new Map();
+  for (const x of lignes) if (x.etat === 'Active' && x.email && !(par.get(x.email.toLowerCase()) === 'Achetée')) par.set(x.email.toLowerCase(), x.origine === 'Achat' ? 'Achetée' : 'Offerte');
+  const licence = (x) => par.get(x.email) || 'Gratuit';
+  remplir('#clients', '#vide-clients', '#recherche-clients', c ? c.liste : [], (x) => [x.email, licence(x), jour(x.cree)].join(' '),
+    ['E-mail', 'Créé le', 'Dernière sauvegarde', 'Licence'], (x) => [x.email, jour(x.cree), x.vu ? heure(x.vu) : 'Aucune', licence(x)], c ? 'Aucun compte pour le moment.' : 'La base des comptes ne répond pas.');
+}
+function histoire(x) {
+  const d = el('details', 'journal'), faits = [
+    ...x.liste.flatMap((a) => [{ t: a.t, quoi: 'Activée', ou: a.quoi || DECRIT, etat: etatAppareil(a, x) }, ...(a.fin ? [{ t: a.fin, quoi: a.etat === 'Libéré' ? 'Appareil libéré' : 'Appareil remplacé', ou: a.quoi || DECRIT }] : [])]),
+    { t: x.date, quoi: x.origine === 'Achat' ? 'Achetée' : 'Créée', ou: '' },
+    ...(x.coupee ? [{ t: x.coupee, quoi: 'Coupée', ou: '' }] : []), ...(x.fin && x.fin <= Date.now() ? [{ t: x.fin, quoi: 'Terminée', ou: '' }] : []),
+  ].sort((a, b) => b.t - a.t);
+  d.append(el('summary', '', 'Appareils et historique (' + x.liste.length + ')'), table(['Date', 'Événement', 'Appareil', 'État'], faits.map((e) => [heure(e.t), e.quoi, e.ou || '–', e.etat ? etiquette(e.etat) : '–']), 'empile'));
+  return d;
+}
+function onglet() {
+  const nom = ['apercu', 'cles', 'historique', 'comptes'].find((n) => location.hash === '#' + n) || 'apercu';
+  document.querySelectorAll('[data-onglet]').forEach((s) => { s.hidden = s.dataset.onglet !== nom; });
+  document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + nom ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  scrollTo(0, 0);
 }
 function actions(x, li) {
   const zone = el('div', 'actions'), note = el('p', 'message');
@@ -317,7 +553,7 @@ function rang(x) {
   const etat = el('div', 'info statut'), pastille = el('span', 'etat ' + x.etat, x.etat);
   etat.append(el('b', '', 'État'), pastille);
   if (x.fin && x.etat === 'Active') etat.append(el('span', 'fin', 'jusqu’au ' + jour(x.fin)));
-  li.append(qui, clef, info('Origine', el('span', '', x.origine)), info('Date', el('span', '', jour(x.date))), info('Appareils', el('span', '', x.appareils + ' sur 5')), etat, actions(x, li));
+  li.append(qui, clef, info('Origine', el('span', '', x.origine)), info('Date', el('span', '', jour(x.date))), info('Appareils', el('span', '', x.appareils + ' sur 5')), etat, histoire(x), actions(x, li));
   return li;
 }
 function liste() {
@@ -328,7 +564,7 @@ function liste() {
 async function charger() {
   try {
     const d = await appel('donnees');
-    lignes = d.lignes; ventes = d.ventes; mail = d.mail;
+    tout = d; lignes = d.lignes; ventes = d.ventes; mail = d.mail;
     $('#alertes').replaceChildren(...d.alertes.map((t) => el('p', 'alerte', t)));
     $('#creer').disabled = !d.creer;
     $('#envoi').hidden = !d.mail;
@@ -336,6 +572,11 @@ async function charger() {
   } catch (e) { $('#resume').textContent = e.message; }
 }
 $('#recherche').addEventListener('input', liste);
+$('#recherche-journal').addEventListener('input', journal);
+$('#recherche-clients').addEventListener('input', clients);
+document.querySelectorAll('.periode button').forEach((b) => b.addEventListener('click', () => { periode = b.dataset.p; apercu(); }));
+addEventListener('hashchange', onglet);
+onglet();
 $('#donner').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
@@ -365,7 +606,7 @@ charger();
     });
   }
   const connexion = (code, message = '') => document_(code, `<div class="seul"><h1>Administration</h1><form class="boite" method="post" action="/admin/connexion">${message && `<p class="message erreur" role="alert">${esc(message)}</p>`}<input type="text" name="identifiant" value="feltro" autocomplete="username" hidden><label>Mot de passe<input type="password" name="motdepasse" required maxlength="200" autocomplete="current-password" autofocus></label><button class="principal">Se connecter</button></form></div>`);
-  const tableau = () => document_(200, `<h1>Vos clés</h1><p class="resume" id="resume" role="status">Chargement…</p><div id="alertes"></div><section class="boite"><h2>Donner une clé</h2><form id="donner" autocomplete="off"><div class="champs"><label>Nom<input name="nom" required maxlength="80"></label><label>E-mail (facultatif)<input name="email" type="email" maxlength="150"></label><label>Durée<select name="duree"><option value="0">Sans fin</option><option value="30">30 jours</option><option value="365">1 an</option></select></label><label>Langue de l'e-mail<select name="langue"><option value="fr">Français</option><option value="en">Anglais</option></select></label></div><label class="case" id="envoi" hidden><input type="checkbox" name="envoyer">L'envoyer par e-mail</label><button class="principal" id="creer" disabled>Créer la clé</button></form><p class="message" id="retour" role="status" hidden></p><div class="nouvelle" id="nouvelle" hidden></div></section><div class="tete"><h2>Toutes les clés</h2><label>Rechercher<input id="recherche" type="search" placeholder="Nom, e-mail, clé ou état" autocomplete="off"></label></div><p class="message" id="vide" hidden></p><ul id="liste"></ul>`, CLIENT, '<form method="post" action="/admin/deconnexion"><button>Se déconnecter</button></form>');
+  const tableau = () => document_(200, `<h1>Tableau de bord</h1><p class="resume" id="resume" role="status">Chargement…</p><div id="alertes"></div><nav aria-label="Rubriques"><a href="#apercu">Statistiques</a><a href="#cles">Clés</a><a href="#historique">Historique</a><a href="#comptes">Comptes</a></nav><div data-onglet="apercu"><div class="tuiles" id="tuiles"></div><div class="periode" role="group" aria-label="Période">${[['7', '7 jours'], ['30', '30 jours'], ['an', '12 mois']].map(([p, t]) => `<button class="petit" type="button" data-p="${p}">${t}</button>`).join('')}</div><div class="cartes" id="graphes"></div><div class="cartes" id="details"></div></div><div data-onglet="cles" hidden><section class="boite"><h2>Donner une clé</h2><form id="donner" autocomplete="off"><div class="champs"><label>Nom<input name="nom" required maxlength="80"></label><label>E-mail (facultatif)<input name="email" type="email" maxlength="150"></label><label>Durée<select name="duree"><option value="0">Sans fin</option><option value="30">30 jours</option><option value="365">1 an</option></select></label><label>Langue de l'e-mail<select name="langue"><option value="fr">Français</option><option value="en">Anglais</option></select></label></div><label class="case" id="envoi" hidden><input type="checkbox" name="envoyer">L'envoyer par e-mail</label><button class="principal" id="creer" disabled>Créer la clé</button></form><p class="message" id="retour" role="status" hidden></p><div class="nouvelle" id="nouvelle" hidden></div></section><div class="tete"><h2>Clés et licences</h2><label>Rechercher<input id="recherche" type="search" placeholder="Nom, e-mail, clé ou état" autocomplete="off"></label></div><p class="message" id="vide" hidden></p><ul id="liste"></ul></div><div data-onglet="historique" hidden><div class="tete"><h2>Où les clés ont servi</h2><label>Rechercher<input id="recherche-journal" type="search" placeholder="Nom, appareil ou état" autocomplete="off"></label></div><p class="message" id="vide-journal" hidden></p><div class="grand" id="journal" hidden></div></div><div data-onglet="comptes" hidden><div class="tete"><h2>Comptes</h2><label>Rechercher<input id="recherche-clients" type="search" placeholder="E-mail ou licence" autocomplete="off"></label></div><p class="message" id="vide-clients" hidden></p><div class="grand" id="clients" hidden></div></div>`, CLIENT, '<form method="post" action="/admin/deconnexion"><button>Se déconnecter</button></form>');
 
   async function admin(requete, env, url) {
     if (!env.ADMIN_SECRET) return page(404, 'fr', 'Page introuvable', `<p><a href="/">Revenir à l'accueil</a></p>`);
@@ -460,5 +701,5 @@ charger();
     return recu();
   }
 
-  return { admin, retrouver, ident, offerte, indexer, clesDe, rangEmail, adresse, sha };
+  return { admin, retrouver, noter, remplacer, compterRetour, ident, offerte, indexer, clesDe, rangEmail, adresse, sha };
 }
