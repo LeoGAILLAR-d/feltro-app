@@ -1,0 +1,46 @@
+LICENCE FELTRO - CODE CONSULTABLE, TOUS DROITS RÉSERVÉS
+Copyright (c) 2026 LeoGAILLAR-d, auteur de Feltro (https://feltro.fr)
+
+Ce dépôt est public pour présenter le travail de son auteur, notamment à des
+recruteurs. Feltro n'est pas un logiciel libre.
+
+1. Autorisé, gratuitement
+   - Lire le code sur GitHub.
+   - Le télécharger et le lancer sur son propre ordinateur, uniquement pour
+     évaluer le travail de l'auteur.
+   - En citer de courts extraits, en nommant l'auteur et ce dépôt.
+
+2. Interdit sans accord écrit de l'auteur
+   - Utiliser tout ou partie du code dans un autre projet, commercial ou non.
+   - Le publier, le distribuer, le vendre ou le mettre en ligne, modifié ou non.
+   - S'en servir pour obtenir sans licence les fonctions payantes de Feltro,
+     ou pour proposer un service concurrent.
+   - Utiliser le nom Feltro, son logo ou ses images.
+
+3. GitHub
+   Les droits que les conditions d'utilisation de GitHub donnent à ses
+   utilisateurs, comme voir et dupliquer (fork) ce dépôt sur GitHub,
+   s'appliquent. Ils n'autorisent rien de plus.
+
+4. Composants tiers
+   Les bibliothèques, polices, sons et partitions d'autres auteurs gardent leur
+   propre licence, voir public/LICENCES-TIERCES.txt. Rien ici ne limite les
+   droits que ces licences accordent.
+
+5. Garantie
+   Le code est fourni tel quel, sans garantie. Dans les limites prévues par la
+   loi, l'auteur n'est pas responsable des dommages liés à son utilisation.
+
+Demande d'autorisation : contact@feltro.fr
+
+------------------------------------------------------------------------------
+
+ENGLISH SUMMARY (the French text above prevails)
+
+Source available for viewing only. All rights reserved. You may read this code,
+and run it on your own computer solely to evaluate the author's work. You may
+not reuse, publish, distribute, sell or host it, in whole or in part, modified
+or not, without the author's written permission. GitHub's Terms of Service
+still let users view and fork this repository on GitHub. Third-party components
+keep their own licences, see public/LICENCES-TIERCES.txt. Provided "as is",
+without warranty. Contact: contact@feltro.fr

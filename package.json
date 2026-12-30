@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "commonjs",
   "dependencies": {
     "@audio-samples/piano-mp3-velocity8": "^1.0.5",
