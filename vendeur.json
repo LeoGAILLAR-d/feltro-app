@@ -1,6 +1,6 @@
 {
   "site": "https://feltro.fr",
-  "premiumOffert": true,
+  "premiumOffert": false,
   "contact": "contact@feltro.fr",
   "retours": "",
   "vendeur": {
