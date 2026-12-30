@@ -506,6 +506,7 @@ export const EN = { ...BASE, ...{
   'Plus lent': 'Slower',
   'Plus vite': 'Faster',
   'Afficher les tuiles': 'Show the tiles',
+  "J'ai déjà acheté ou reçu une clé": 'I already bought it or have a key', 'Connecte-toi pour acheter': 'Sign in to buy', "La licence sera active sur le compte de cette adresse e-mail, sur tous tes appareils.": 'The licence will be active on the account with this email address, on all your devices.', 'Ce compte a déjà la licence.': 'This account already has the licence.', "La licence n'est pas encore arrivée. Rouvre Feltro dans une minute.": 'The licence has not arrived yet. Reopen Feltro in a minute.', "Le navigateur bloque la page de paiement. Clique de nouveau sur Acheter.": 'The browser is blocking the payment page. Click Buy again.',
   'Ta clé': 'Your key', "J'ai déjà acheté": 'I already bought it', "E-mail d'achat ou clé": 'Purchase email or key',
   'de régularité': 'steadiness',
   'Suis le métronome : ici, les notes n\'attendent plus.': 'Follow the metronome: here the notes no longer wait.',

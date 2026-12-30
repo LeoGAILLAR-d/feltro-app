@@ -240,7 +240,7 @@
 <dialog id="espace" aria-labelledby="espace-titre" autofocus tabindex="-1">
   <form method="dialog" class="tete"><h2 id="espace-titre">Connexion ou inscription</h2><button>Fermer</button></form>
   <div id="compte-dehors">
-    <p>Retrouve tes progrès sur tous tes appareils.</p>
+    <p id="compte-raison"></p>
     <form id="compte-email"><div class="rang"><input id="compte-adresse" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="150" aria-label="Ton e-mail" placeholder="Ton e-mail"><button class="principal">Recevoir un code</button></div></form>
     <form id="compte-code" hidden><p id="compte-envoye" class="discret"></p><div class="rang"><input id="compte-chiffres" inputmode="numeric" autocomplete="one-time-code" aria-label="Code à 6 chiffres" placeholder="Code à 6 chiffres"><button class="principal">Valider</button></div><button type="button" id="compte-autre" class="lien">Changer d'adresse</button></form>
   </div>
@@ -254,11 +254,11 @@
   <p id="licence-prix"></p>
   <div id="licence-achat">
     <ul class="avantages"><li>Tes propres partitions, sans limite</li><li>Toute la bibliothèque de Feltro</li><li>Satisfait ou remboursé pendant 14 jours</li></ul>
-    <a id="acheter" class="principal" target="_blank" rel="noopener"></a>
+    <button id="acheter" class="principal"></button>
     <p id="vente-fermee" class="discret">La vente n'est pas encore ouverte.</p>
     <form method="dialog" id="gratuit"><button class="principal">Continuer en version gratuite</button></form>
   </div>
-  <details id="deja"><summary>J'ai déjà acheté</summary>
+  <details id="deja"><summary>J'ai déjà acheté ou reçu une clé</summary>
     <form id="activation"><div class="rang"><input id="cle" aria-label="E-mail d'achat ou clé" autocomplete="email" spellcheck="false" placeholder="E-mail d'achat ou clé"><button>Continuer</button></div><p id="licence-message" role="alert"></p></form>
   </details>
   <p id="renoncer" class="discret" hidden><a target="_blank" rel="noopener">Renoncer au contrat ici</a></p>

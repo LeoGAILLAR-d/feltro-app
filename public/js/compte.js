@@ -5,7 +5,7 @@ import { reunir } from './score.js';
 const API = `${document.querySelector('meta[name=version]')?.dataset.mode === 'web' ? '' : BOUTIQUE.site}/api/compte/`;
 const ERREURS = {
   email: "Cette adresse e-mail n'est pas valable.", code: 'Le code comporte 6 chiffres.', faux: "Code incorrect.", expire: 'Code expiré. Demandes-en un nouveau.',
-  plein: 'Trop de demandes de code pour le moment. Réessaie demain.', appareils: "Nombre maximal d'appareils atteint pour cette licence.", annulee: 'Cette licence est annulée.', trop: 'Trop d’essais. Réessaie dans une heure.',
+  deja: 'Ce compte a déjà la licence.', plein: 'Trop de demandes de code pour le moment. Réessaie demain.', appareils: "Nombre maximal d'appareils atteint pour cette licence.", annulee: 'Cette licence est annulée.', trop: 'Trop d’essais. Réessaie dans une heure.',
   service: 'Le service ne répond pas. Réessaie dans quelques minutes.',
 };
 
@@ -18,9 +18,12 @@ async function appeler(action, corps) {
 }
 
 export const demanderCode = (email, langue) => appeler('code', { email: email.trim(), langue });
+const licenceDe = (r) => r.licence && { genre: 'achat', parCompte: true, cle: r.licence.cle, activation: r.licence.activation, fin: r.licence.fin || 0, vue: Date.now() };
+export const adresseAchat = async (compte, langue) => (await appeler('acheter', { jeton: compte.jeton, langue })).url;
+export const licenceDuCompte = async (compte, appareil) => licenceDe(await appeler('licence', { jeton: compte.jeton, activation: appareil }));
 export async function entrer(email, code, appareil) {
   const r = await appeler('entrer', { email: email.trim(), code, activation: appareil });
-  return { nouveau: r.nouveau, souci: r.souci && (ERREURS[r.souci] ?? ERREURS.service), compte: { email: email.trim(), jeton: r.jeton, synchro: 0 }, licence: r.licence && { genre: 'achat', parCompte: true, cle: r.licence.cle, activation: r.licence.activation, fin: r.licence.fin || 0, vue: Date.now() } };
+  return { nouveau: r.nouveau, souci: r.souci && (ERREURS[r.souci] ?? ERREURS.service), compte: { email: email.trim(), jeton: r.jeton, synchro: 0 }, licence: licenceDe(r) };
 }
 export const supprimerCompte = (compte) => appeler('supprimer', { jeton: compte.jeton });
 

@@ -99,7 +99,10 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
 
   const envoyable = (env) => !!(env.RESEND_API_KEY && CONFIG.expediteur);
   async function envoyer(env, unique, to, cles, l = 'fr') {
-    const m = MOTS[l], sujet = m.sujet, lignes = [l === 'en' ? (cles.length > 1 ? 'Here are your Feltro keys.' : 'Here is your Feltro key.') : cles.length > 1 ? 'Voici vos clés Feltro.' : 'Voici votre clé Feltro.', ...cles.flatMap((c) => [c.cle, c.fin ? (l === 'en' ? `Valid until ${jour(c.fin, l)}.` : `Valable jusqu'au ${jour(c.fin)}.`) : null].filter(Boolean)), cles.length === 1 ? `${m.ouvrir}${m.deux} ${CONFIG.site}/app/#cle=${cles[0].cle}` : null, m.colle, CONFIG.contact].filter(Boolean);
+    // Un achat suit le compte : seule une clé offerte est montrée.
+    const m = MOTS[l], achat = cles.some((c) => !ident(c.cle)), versCompte = achat ? [m.titre, `${m.compte}${m.deux} ${to}`, `${m.ouvrir}${m.deux} ${CONFIG.site}/app/#achat`, m.actif] : [];
+    cles = cles.filter((c) => ident(c.cle));
+    const sujet = achat ? m.sujetAchat : m.sujet, lignes = [...versCompte, ...(cles.length ? [l === 'en' ? (cles.length > 1 ? 'Here are your Feltro keys.' : 'Here is your Feltro key.') : cles.length > 1 ? 'Voici vos clés Feltro.' : 'Voici votre clé Feltro.', ...cles.flatMap((c) => [c.cle, c.fin ? (l === 'en' ? `Valid until ${jour(c.fin, l)}.` : `Valable jusqu'au ${jour(c.fin)}.`) : null].filter(Boolean)), cles.length === 1 ? `${m.activer}${m.deux} ${CONFIG.site}/app/#cle=${cles[0].cle}` : null, m.colle] : []), CONFIG.contact].filter(Boolean);
     await poster(env, unique, { to, subject: sujet, text: lignes.join('\n\n'), html: enHtml(lignes, 1) });
   }
 
@@ -398,8 +401,8 @@ charger();
   }
 
   const RETROUVER = {
-    fr: { chemin: '/cle/', titre: 'Retrouver ma clé', intro: "Saisissez l'adresse e-mail utilisée pour l'achat. Vos clés arrivent par e-mail.", champ: 'Votre e-mail', bouton: 'Recevoir mes clés', plein: "Nous ne pouvons pas envoyer d'e-mail automatique pour le moment. Écrivez-nous et nous vous renverrons votre clé.", recu: 'Demande enregistrée.', detail: "Si une clé est liée à cette adresse, elle arrive par e-mail dans quelques minutes. Pensez à regarder dans les indésirables. Une seule demande par heure est envoyée.", faux: "Cette adresse e-mail n'est pas valable.", trop: 'Trop de demandes.', tropDetail: 'Merci de réessayer dans une heure.' },
-    en: { chemin: '/en/key/', titre: 'Find my key', intro: 'Enter the email address you bought with. Your keys are sent to you by email.', champ: 'Your email', bouton: 'Send me my keys', plein: 'We cannot send automatic emails right now. Write to us and we will send you your key.', recu: 'Request received.', detail: 'If a key is linked to this address, it will arrive by email within a few minutes. Check your spam folder too. One request per hour is sent.', faux: 'This email address is not valid.', trop: 'Too many requests.', tropDetail: 'Please try again in an hour.' },
+    fr: { chemin: '/cle/', titre: 'Retrouver ma clé', intro: "Pour une clé reçue en cadeau : saisissez l'adresse e-mail qui l'a reçue, la clé y est renvoyée. Après un achat, il n'y a pas de clé : cliquez sur « Se connecter » dans Feltro.", champ: 'Votre e-mail', bouton: 'Recevoir mes clés', plein: "Nous ne pouvons pas envoyer d'e-mail automatique pour le moment. Écrivez-nous et nous vous renverrons votre clé.", recu: 'Demande enregistrée.', detail: "Si une clé est liée à cette adresse, elle arrive par e-mail dans quelques minutes. Pensez à regarder dans les indésirables. Une seule demande par heure est envoyée.", faux: "Cette adresse e-mail n'est pas valable.", trop: 'Trop de demandes.', tropDetail: 'Merci de réessayer dans une heure.' },
+    en: { chemin: '/en/key/', titre: 'Find my key', intro: 'For a key you were given: enter the email address that received it and we send it again. After a purchase there is no key: click “Sign in” in Feltro.', champ: 'Your email', bouton: 'Send me my keys', plein: 'We cannot send automatic emails right now. Write to us and we will send you your key.', recu: 'Request received.', detail: 'If a key is linked to this address, it will arrive by email within a few minutes. Check your spam folder too. One request per hour is sent.', faux: 'This email address is not valid.', trop: 'Too many requests.', tropDetail: 'Please try again in an hour.' },
   };
 
   async function clesDe(env, saisie) {

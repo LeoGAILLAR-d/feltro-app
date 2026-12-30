@@ -92,9 +92,10 @@ globalThis.fetch = async (u, o = {}) => {
   const [, , genre, a, b] = url.pathname.split('/'), corps = o.body && Object.fromEntries(new URLSearchParams(o.body));
   if (genre === 'checkout') {
     if (o.method !== 'POST' && !b) { const e = url.searchParams.get('customer_details[email]'), pi = url.searchParams.get('payment_intent'); return rep(200, { data: Object.values(sessions).filter((x) => (e ? x.customer_details.email === e : x.payment_intent === pi)).map((x) => (url.searchParams.get('expand[]') ? { ...x, payment_intent: paiements[x.payment_intent] ?? null } : x)), has_more: false }); }
+    if (o.method === 'POST' && b) { if (sessions[b].status !== 'open') return rep(400, {}); sessions[b].status = 'expired'; return rep(200, sessions[b]); }
     if (o.method !== 'POST') return sessions[b] ? rep(200, sessions[b]) : rep(404, {});
     const id = `cs_test_${randomBytes(20).toString('hex')}`;
-    sessions[id] = { id, object: 'checkout.session', url: `${SITE}/essai/caisse?s=${id}`, payment_status: 'unpaid', payment_intent: null, metadata: Object.fromEntries(Object.entries(corps).filter(([k]) => k.startsWith('metadata[')).map(([k, x]) => [k.slice(9, -1), x])), amount_total: +corps['line_items[0][price_data][unit_amount]'], currency: 'eur', created: Math.floor(Date.now() / 1000), customer_details: { email: '' }, corps };
+    sessions[id] = { id, object: 'checkout.session', url: `${SITE}/essai/caisse?s=${id}`, status: 'open', payment_status: 'unpaid', payment_intent: null, metadata: Object.fromEntries(Object.entries(corps).filter(([k]) => k.startsWith('metadata[')).map(([k, x]) => [k.slice(9, -1), x])), amount_total: +corps['line_items[0][price_data][unit_amount]'], currency: 'eur', created: Math.floor(Date.now() / 1000), customer_details: { email: corps.customer_email }, corps };
     return rep(200, sessions[id]);
   }
   if (genre.startsWith('refunds')) return rep(200, { data: Object.values(paiements).filter((x) => x.latest_charge.refunded).map((x) => ({ id: `re_${x.id}`, amount: x.amount_received, status: 'succeeded', payment_intent: x })), has_more: false });
@@ -116,11 +117,11 @@ const essai = async (url, corps) => {
   const s = sessions[url.searchParams.get('s')];
   if (!s) return html('<h1>Session inconnue</h1>');
   const c = s.corps;
-  if (!corps) return html(`<h1>${esc(c['line_items[0][price_data][product_data][name]'])}</h1><p><b>${(s.amount_total / 100).toFixed(2)} €</b></p><form method="post"><label>E-mail<input name="email" type="email" required></label><label>Carte<input name="carte" placeholder="4242 4242 4242 4242" required></label><p>${esc(c['custom_text[submit][message]'])}</p><button>Payer</button></form><p><a href="${esc(c.cancel_url)}">Retour</a></p>`);
+  if (!corps) return html(`<h1>${esc(c['line_items[0][price_data][product_data][name]'])}</h1><p><b>${(s.amount_total / 100).toFixed(2)} €</b></p><form method="post"><label>E-mail<input name="email" type="email" readonly value="${esc(c.customer_email)}"></label><label>Carte<input name="carte" placeholder="4242 4242 4242 4242" required></label><p>${esc(c['custom_text[submit][message]'])}</p><button>Payer</button></form><p><a href="${esc(c.cancel_url)}">Retour</a></p>`);
   if (corps.get('carte').replace(/\s/g, '') !== '4242424242424242') return html('<h1>Carte refusée</h1><p><a href="">Réessayer</a></p>');
   const id = `pi_3Q${randomBytes(11).toString('hex')}`;
   paiements[id] = { id, status: 'succeeded', amount_received: s.amount_total, created: Math.floor(Date.now() / 1000), metadata: Object.fromEntries(Object.entries(c).filter(([k]) => k.startsWith('payment_intent_data[metadata]')).map(([k, x]) => [k.slice(30, -1), x])), latest_charge: { refunded: false, disputed: false, billing_details: { email: corps.get('email'), name: 'Client Essai' } } };
-  Object.assign(s, { payment_status: 'paid', payment_intent: id, customer_details: { email: corps.get('email'), name: 'Client Essai', address: { country: 'FR' } } });
+  Object.assign(s, { status: 'complete', payment_status: 'paid', payment_intent: id, customer_details: { email: corps.get('email'), name: 'Client Essai', address: { country: 'FR' } } });
   await notifier(s);
   return new Response(null, { status: 303, headers: { Location: c.success_url.replace('{CHECKOUT_SESSION_ID}', s.id) } });
 };

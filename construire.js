@@ -18,6 +18,7 @@ const EN_LIGNE = { contact: vendeur.contact, site, 'hebergeur.telephone': vendeu
 const EN_VENTE = { 'vendeur.nom': vendeur.vendeur.nom, 'vendeur.adresse': vendeur.vendeur.adresse, 'vendeur.siret': vendeur.vendeur.siret, 'vendeur.telephone': vendeur.vendeur.telephone, 'vendeur.tva': vendeur.vendeur.tva, 'mediateur.nom': vendeur.mediateur.nom, 'mediateur.adresse': vendeur.mediateur.adresse, 'mediateur.site': vendeur.mediateur.site, 'stripe.actif': vendeur.stripe.actif, 'stripe.expediteur': vendeur.stripe.expediteur, ...(prix.enPrevente && { 'prix.finLancement': prix.finLancement }) };
 const vides = (o) => Object.keys(o).filter((k) => !o[k]);
 const ouvert = ![...vides(EN_LIGNE), ...vides(EN_VENTE)].length;
+if (ouvert && !comptes) throw new Error('Vente ouverte sans FELTRO_COMPTES=1 : la licence va sur un compte, personne ne pourrait acheter.');
 const retirable = !!(site && vendeur.contact && vendeur.vendeur.nom && vendeur.vendeur.adresse);
 const CSP = `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self' data:; connect-src 'self'${site ? ` ${site}` : ''}; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 

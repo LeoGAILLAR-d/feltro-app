@@ -13,7 +13,7 @@ import { Micro } from './micro.js';
 import { Touches } from './touches.js';
 import { ouvrirStockage, raccourcir, exporter, restaurer, assainir, version } from './stockage.js';
 import { ESSAI, activer, reverifier, empreinte } from './licence.js';
-import { demanderCode, entrer, supprimerCompte, synchroniser, changerProprietaire, fermerSession } from './compte.js';
+import { adresseAchat, demanderCode, entrer, licenceDuCompte, supprimerCompte, synchroniser, changerProprietaire, fermerSession } from './compte.js';
 import { BOUTIQUE } from './boutique.js';
 import { noter, derniers, serie, record, joursJoues, semaine, parMorceau, noterJustesse, justesse, cleJour } from './journal.js';
 import { t, langue, nombre, traduirePage } from './langue.js';
@@ -2140,7 +2140,6 @@ function montrerLicence(motif) {
   $('licence-message').textContent = '';
   $('acheter').textContent = enLigne ? t('Acheter la licence, {prix}', { prix: euros(BOUTIQUE.prix) }) : t('Acheter la licence');
   $('acheter').hidden = !BOUTIQUE.lien;
-  if (BOUTIQUE.lien) $('acheter').href = `${BOUTIQUE.lien}?l=${langue === 'en' ? 'en' : 'fr'}`;
   $('vente-fermee').hidden = !!BOUTIQUE.lien;
   $('gratuit').hidden = !!BOUTIQUE.lien || complet();
   $('licence-prix').textContent = t('{prix}, une seule fois.', { prix: euros(BOUTIQUE.prix) });
@@ -2170,7 +2169,7 @@ async function activerCle() {
 }
 const avecCompte = () => BOUTIQUE.comptes && (enLigne || !!BOUTIQUE.site);
 // Achat fait avec une autre adresse que le compte ouvert : seule la licence est prise.
-let courriel = '', pourAchat = false;
+let courriel = '', pourAchat = false, versPaiement = false, attendAchat = false;
 const DUREE_CODE = 10 * 60000;
 $('activation').onsubmit = (e) => {
   e.preventDefault();
@@ -2215,6 +2214,8 @@ function afficherCompte() {
   $('deja').hidden = !!progression.licence && !progression.licence.fin;
   $('cle').placeholder = avecCompte() ? t("E-mail d'achat ou clé") : t('Colle ta clé ici');
   $('cle').setAttribute('aria-label', $('cle').placeholder);
+  if (versPaiement) $('espace-titre').textContent = t('Connecte-toi pour acheter');
+  $('compte-raison').textContent = versPaiement ? t('La licence sera active sur le compte de cette adresse e-mail, sur tous tes appareils.') : t('Retrouve tes progrès sur tous tes appareils.');
   $('compte-dehors').hidden = !!c && !pourAchat;
   $('compte-dedans').hidden = !c || pourAchat;
   if (!c) return;
@@ -2232,12 +2233,10 @@ $('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code
   const r = await entrer(courriel, $('compte-chiffres').value.replace(/\s/g, ''), progression.appareil);
   try { delete sessionStorage.codeEnvoye; } catch {}
   courriel = '';
-  const ancienne = progression.licence, meme = !progression.compte || progression.compte.email.toLowerCase() === r.compte.email.toLowerCase();
+  const meme = !progression.compte || progression.compte.email.toLowerCase() === r.compte.email.toLowerCase();
   if (r.licence) {
-    if (meme) r.licence.avant = ancienne?.parCompte ? ancienne.avant : ancienne;
-    else delete r.licence.parCompte;
-    progression.licence = r.licence;
-    progression.appareil = r.licence.activation || progression.appareil;
+    if (!meme) delete r.licence.parCompte;
+    prendre(r.licence);
   }
   if (meme) {
     progression.compte = r.compte;
@@ -2247,14 +2246,15 @@ $('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code
       vignettes.clear();
     }
   }
-  const garde = await synchroniser(progression);
-  pourAchat = false;
+  const garde = await synchroniser(progression), payer = versPaiement;
+  pourAchat = versPaiement = false;
   sauver();
   $('cle').value = '';
   etapeCode(false);
   $('espace').close();
   afficherLicence();
   relister();
+  if (payer && !r.souci && !aVie()) return acheterLicence();
   if (r.souci) annoncer(r.souci, 'erreur', 8000);
   else if (!meme && !r.licence) annoncer('Aucun achat avec cette adresse.', 'erreur', 8000);
   else if (!garde) annoncer('Progrès non synchronisés.', 'erreur', 8000);
@@ -2263,6 +2263,61 @@ $('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code
   else annoncer('Connexion réussie.', 'reussi', 4500);
   sonner('licence');
 }); };
+const aVie = () => !!progression.licence && !progression.licence.fin;
+function prendre(licence) {
+  const a = progression.licence;
+  if (licence.parCompte) licence.avant = a?.parCompte ? a.avant : a;
+  progression.licence = licence;
+  progression.appareil = licence.activation || progression.appareil;
+}
+async function acheterLicence() {
+  if (!BOUTIQUE.lien || !avecCompte()) return montrerLicence();
+  if (aVie()) return annoncer('Licence active. Merci.', 'reussi', 4500);
+  if ($('licence').open) $('licence').close();
+  if (!progression.compte) { versPaiement = true; return montrerCompte(); }
+  try {
+    const url = await adresseAchat(progression.compte, langue);
+    ecrire();
+    if (enLigne) return location.assign(url);
+    attendAchat = true;
+    if (!window.open(url, '_blank')) annoncer('Le navigateur bloque la page de paiement. Clique de nouveau sur Acheter.', 'erreur', 8000);
+  } catch (e) {
+    if (e.code === 'session') { quitterCompte(); return acheterLicence(); }
+    if (e.code === 'deja' && (await licenceArrivee())) return;
+    annoncer(e.message, 'erreur', 8000);
+  }
+}
+$('acheter').onclick = acheterLicence;
+$('espace').addEventListener('close', () => { versPaiement = false; });
+// Licence payée ailleurs, ou à l'instant : elle arrive par le compte.
+async function licenceDepuisCompte() {
+  const c = progression.compte;
+  if (!c || aVie() || !navigator.onLine) return false;
+  const l = await licenceDuCompte(c, progression.appareil).catch(() => null);
+  if (!l || progression.compte !== c || l.cle === progression.licence?.cle) return false;
+  prendre(l);
+  sauver();
+  afficherLicence();
+  relister();
+  return true;
+}
+async function licenceArrivee() {
+  if (!(await licenceDepuisCompte())) return false;
+  attendAchat = false;
+  if ($('licence').open) $('licence').close();
+  annoncer('Licence activée. Merci, et bonne musique.', 'reussi', 4500);
+  sonner('licence');
+  return true;
+}
+async function retourAchat() {
+  if (aVie()) return annoncer('Licence active. Merci.', 'reussi', 4500);
+  if (!progression.compte) return avecCompte() && montrerCompte();
+  for (let i = 0; i < 5; i++) {
+    if (i) await new Promise((f) => setTimeout(f, 3000));
+    if (await licenceArrivee()) return;
+  }
+  annoncer("La licence n'est pas encore arrivée. Rouvre Feltro dans une minute.", 'erreur', 9000);
+}
 function quitterCompte() {
   fermerSession(progression);
   sauver();
@@ -2278,9 +2333,10 @@ $('compte-effacer').onclick = () => {
 const aSynchroniser = () => progression.compte && (progression.ecrit || 0) - (progression.compte.synchro || 0) > 2000;
 const synchroniserPlusTard = async () => { if (!aSynchroniser() || !navigator.onLine) return; const etat = () => JSON.stringify([progression.morceaux, progression.journal]), avant = etat(); await synchroniser(progression); sauver(); afficherCompte(); if (etat() !== avant) relister(); };
 setInterval(synchroniserPlusTard, 10 * 60000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) synchroniserPlusTard(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) synchroniserPlusTard(); else if (attendAchat) licenceArrivee(); });
 async function cleDuLien() {
   if (location.hash === '#compte') { history.replaceState(null, '', location.pathname + location.search); if (avecCompte() && !document.querySelector('dialog[open]')) montrerCompte(); return; }
+  if (['#acheter', '#achat'].includes(location.hash)) { const suite = location.hash === '#achat' ? retourAchat : acheterLicence; history.replaceState(null, '', location.pathname + location.search); return document.querySelector('dialog[open]') ? undefined : suite(); }
   const cle = /^#cle=([\w-]{20,200})$/.exec(location.hash)?.[1];
   if (!cle) return;
   history.replaceState(null, '', location.pathname + location.search);
@@ -2545,6 +2601,7 @@ function relancer(texte) {
   if (demande && (await stockage.lister()).includes(demande)) await ouvrir(demande);
   else if (vise) await ouvrir(`morceaux/${vise.fichier}`);
   await cleDuLien();
+  licenceDepuisCompte();
   if (perdue) annoncer("Ta licence n'est plus active. Tes morceaux restent là.", 'erreur', 9000);
   window.launchQueue?.setConsumer(async ({ files }) => { if (files[0]) importer(await files[0].getFile()); });
 })().catch((e) => { isoler($('accueil').hidden ? null : $('accueil')); chargerLourd(); console.error(e); relancer(t('Démarrage impossible : {e}', { e: t(e.message) })); });

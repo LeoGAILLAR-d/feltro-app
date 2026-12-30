@@ -60,11 +60,48 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (!(await memeSecret(essai.sceau, await sceau(env, `code|${h}|${code}`)))) return rep(403, { erreur: Number(essai.essais) >= ESSAIS ? 'expire' : 'faux' });
     if (!(await sql(env, 'delete from feltro.codes where id = $1 and sceau = $2 returning id', id, essai.sceau)).length) return rep(403, { erreur: 'expire' });
     const nouveau = (await sql(env, 'insert into feltro.comptes (id, email, cree) values ($1, $2, $3) on conflict (id) do nothing returning id', id, email.toLowerCase(), Date.now())).length > 0;
-    const { cles, incomplet } = await admin.clesDe(env, email), cle = choisir(cles), reponse = { jeton: await jeton(env, h), nouveau };
-    if (!cle) return rep(200, incomplet ? { ...reponse, souci: 'service' } : reponse);
-    const [, corps] = await brancher(env, cle.cle, d.activation, 'activer', true).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
-    if (!corps.valide) return rep(200, { ...reponse, souci: corps.raison || 'service' });
-    return rep(200, { ...reponse, licence: { cle: cle.cle, activation: corps.activation, fin: corps.fin || 0 } });
+    return rep(200, { jeton: await jeton(env, h), nouveau, ...(await sienne(env, email, d.activation, 'activer')) });
+  }
+
+  async function sienne(env, email, activation, action) {
+    const { cles, incomplet } = await admin.clesDe(env, email), cle = choisir(cles);
+    if (!cle) return incomplet ? { souci: 'service' } : {};
+    const [, corps] = await brancher(env, cle.cle, activation, action, true).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
+    return corps.valide ? { licence: { cle: cle.cle, activation: corps.activation, fin: corps.fin || 0 } } : { souci: corps.raison || 'service' };
+  }
+  const courrielDe = async (env, h) => (await sql(env, 'select email from feltro.comptes where id = $1', prive(h)))[0]?.email;
+
+  // Sans licence ni souci : le compte n'en a pas, ou plus (remboursement).
+  async function licence(env, d) {
+    const h = await lireJeton(env, d.jeton);
+    if (!h) return rep(401, { erreur: 'session' });
+    return rep(200, await sienne(env, await courrielDe(env, h), d.activation, 'reprendre'));
+  }
+
+  // Billet d'achat : 30 minutes, sert seulement à payer pour ce compte.
+  const scellerBillet = async (env, h, t) => (await sceau(env, `achat|${h}|${t}`)).slice(0, 32);
+  async function acheter(env, d) {
+    const h = await lireJeton(env, d.jeton);
+    if (!h) return rep(401, { erreur: 'session' });
+    const { cles, incomplet } = await admin.clesDe(env, await courrielDe(env, h));
+    if (cles.some((c) => !c.fin)) return rep(409, { erreur: 'deja' });
+    if (incomplet) return rep(502, { erreur: 'service' });
+    const t = Date.now().toString(36);
+    return rep(200, { url: `${CONFIG.site}/api/acheter?l=${d.langue === 'en' ? 'en' : 'fr'}&t=${prive(h)}.${t}.${await scellerBillet(env, h, t)}` });
+  }
+  async function lireBillet(env, brut) {
+    const m = /^([0-9a-f]{64})\.([0-9a-z]{6,12})\.([0-9a-f]{32})$/.exec(String(brut ?? ''));
+    if (!m || !(await memeSecret(await scellerBillet(env, `e:${m[1]}`, m[2]), m[3]))) return null;
+    const age = Date.now() - parseInt(m[2], 36);
+    if (age > 30 * 60000 || age < -60000) return null;
+    const email = await courrielDe(env, `e:${m[1]}`);
+    return email ? { email, h: `e:${m[1]}` } : null;
+  }
+  // Rend la page de paiement précédente du compte. Rangée 15 jours avec les codes, le temps qu'un paiement lent aboutisse.
+  async function noterAchat(env, h, id) {
+    const cle = `achat:${prive(h)}`, fin = Date.now() + 15 * 86400000;
+    await sql(env, "insert into feltro.codes (id, sceau, fin) values ($1, '', $2) on conflict (id) do nothing", cle, fin);
+    return (await sql(env, 'with avant as (select id, sceau from feltro.codes where id = $1 for update) update feltro.codes c set sceau = $2, fin = $3 from avant where c.id = avant.id returning avant.sceau', cle, id, fin))[0]?.sceau;
   }
 
   async function progres(env, d) {
@@ -100,9 +137,11 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (action === 'code') return demanderCode(env, d, requete);
     if (action === 'entrer') return entrer(env, d, requete);
     if (action === 'progres') return progres(env, d);
+    if (action === 'licence') return licence(env, d);
+    if (action === 'acheter') return acheter(env, d);
     if (action === 'supprimer') return supprimer(env, d);
     return rep(404, { erreur: 'introuvable' });
   }
 
-  return { api };
+  return { api, lireBillet, noterAchat };
 }

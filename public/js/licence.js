@@ -56,7 +56,7 @@ export async function reverifier(licence) {
     return s && (!s.fin || s.fin > Date.now()) ? licence : null;
   }
   if (licence.fin && licence.fin <= Date.now()) return null;
-  const delai = licence.cle.startsWith('FELTRO-OFFERT_') ? 7 : 30;
+  const delai = licence.parCompte ? 1 : licence.cle.startsWith('FELTRO-OFFERT_') ? 7 : 30;
   if (Date.now() - licence.vue < delai * JOUR || !navigator.onLine) return licence;
   try {
     const { data } = await appeler('verifier', { cle: licence.cle, activation: licence.activation });

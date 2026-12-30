@@ -8,23 +8,23 @@ const PAYS = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL 
 const MOTS = {
   fr: {
     produit: 'Feltro, licence', deux: ' :', conditions: 'conditions/', aide: 'aide/', retrait: 'retractation/', cgv: 'conditions de vente', fichier: 'Conditions de vente Feltro.html',
-    titre: 'Merci, voici votre clé.', colle: 'Pour l\'application Windows ou un autre appareil : Réglages, Licence, Voir, « J\'ai déjà acheté ». Collez la clé, puis cliquez sur Continuer. Gardez-la : elle fonctionne sur 5 appareils. Vous pouvez aussi cliquer sur « Se connecter » dans Feltro, avec cette adresse e-mail : la licence s\'active seule et vos progrès sont synchronisés sur vos appareils.', ouvrir: 'Activer et ouvrir Feltro', perdue: 'Clé perdue ? Elle se redemande ici',
-    recap: 'Votre commande', contenu: ['Vos propres partitions, sans limite, et les 33 morceaux de Feltro', 'Sur 5 appareils, sans limite de durée, mises à jour de la version 1 comprises', 'Clé livrée tout de suite, à l\'écran et par e-mail'], unique: 'Paiement unique, sans abonnement.', accepte: ['En commandant, vous acceptez les ', '. Vous avez 14 jours pour changer d\'avis, même après avoir utilisé la clé.'], payer: (p) => `Commander et payer ${p}`, retour: 'Revenir au site', carte: 'Le paiement se fait chez Stripe. Votre numéro de carte n\'arrive jamais chez nous.',
+    titre: 'Merci, votre licence est active.', compte: 'Compte', actif: 'Elle est liée au compte avec lequel vous avez payé. Sur un autre appareil, cliquez sur « Se connecter » dans Feltro, avec la même adresse e-mail : la licence s\'active seule, sur 5 appareils, et vos progrès vous suivent.', ouvrir: 'Ouvrir Feltro', colle: 'Pour l\'application Windows ou un autre appareil : Réglages, Licence, Voir, « J\'ai déjà acheté ou reçu une clé ». Collez la clé, puis cliquez sur Continuer. Gardez-la : elle fonctionne sur 5 appareils. Vous pouvez aussi cliquer sur « Se connecter » dans Feltro, avec cette adresse e-mail : la licence s\'active seule.', activer: 'Activer et ouvrir Feltro',
+    recap: 'Votre commande', contenu: ['Vos propres partitions, sans limite, et les 33 morceaux de Feltro', 'Sur 5 appareils, sans limite de durée, mises à jour de la version 1 comprises', 'Licence activée tout de suite sur votre compte'], unique: 'Paiement unique, sans abonnement.', accepte: ['En commandant, vous acceptez les ', '. Vous avez 14 jours pour changer d\'avis, même après avoir utilisé la licence.'], payer: (p) => `Commander et payer ${p}`, retour: 'Revenir au site', carte: 'Le paiement se fait chez Stripe. Votre numéro de carte n\'arrive jamais chez nous.', surCompte: 'La licence sera active sur le compte', deja: 'Ce compte a déjà la licence.', dejaDetail: 'Vous n\'avez rien à payer. Ouvrez Feltro et connectez-vous avec cette adresse.',
     message: (u) => `En payant, vous acceptez les conditions de vente : ${u} Vous avez 14 jours pour vous rétracter.`, source: 'Comment avez-vous connu Feltro ?', sources: ['Un professeur ou un ami', 'Google', 'Une vidéo', 'Un forum ou un site', 'Autre'],
-    attente: 'Le paiement est en cours.', attenteDetail: 'Merci de recharger cette page dans une minute. La clé arrive aussi par e-mail.', parti: 'Votre clé est dans votre e-mail.', partiDetail: 'Par sécurité, cette page ne l\'affiche que pendant 24 heures après l\'achat. L\'e-mail est introuvable ? Vérifiez les indésirables, puis écrivez-nous.',
+    attente: 'Le paiement est en cours.', attenteDetail: 'Merci de recharger cette page dans une minute. Un e-mail vous préviendra dès que la licence sera active.',
     inconnu: 'Cet achat est introuvable.', inconnuDetail: "Vérifiez l'e-mail de confirmation, ou écrivez-nous.", ferme: "La vente n'est pas encore ouverte.", pays: "La vente n'est pas encore ouverte dans votre pays.", libre: 'La version gratuite est déjà disponible.', panne: 'Le service ne répond pas.', panneDetail: 'Merci de réessayer dans quelques minutes.',
-    sujet: 'Votre clé Feltro', total: 'Total payé', le: 'le', retract: "Vous avez 14 jours pour changer d'avis, sans justification. Pour renoncer au contrat :", joint: 'Les conditions de vente sont jointes à cet e-mail.', client: 'Client',
-    recu: 'Votre rétractation est enregistrée.', recuDetail: (d, e) => `Reçue le ${d}. Un accusé de réception part à l'adresse ${e}. Le remboursement se fait avec le moyen de paiement utilisé, au plus tard sous 14 jours.`, recuSujet: 'Accusé de réception de votre rétractation Feltro', recuTexte: 'Nous avons bien reçu votre demande de rétractation du contrat « Feltro, licence ».', champs: ['Nom', 'E-mail', 'Clé, date ou e-mail d\'achat', 'Reçue le'], rembourse: 'Le remboursement se fait avec le moyen de paiement utilisé, au plus tard sous 14 jours. La clé est ensuite désactivée.', incomplet: 'Il manque une information.', incompletDetail: 'Merci de revenir en arrière et d\'indiquer votre nom, votre e-mail et ce qui permet de retrouver l\'achat.', rate: 'Votre demande n\'est pas partie.', rateDetail: 'Écrivez-nous directement, votre demande comptera à la date de votre message :',
+    sujet: 'Votre clé Feltro', sujetAchat: 'Votre licence Feltro est active', total: 'Total payé', le: 'le', retract: "Vous avez 14 jours pour changer d'avis, sans justification. Pour renoncer au contrat :", joint: 'Les conditions de vente sont jointes à cet e-mail.', client: 'Client',
+    recu: 'Votre rétractation est enregistrée.', recuDetail: (d, e) => `Reçue le ${d}. Un accusé de réception part à l'adresse ${e}. Le remboursement se fait avec le moyen de paiement utilisé, au plus tard sous 14 jours.`, recuSujet: 'Accusé de réception de votre rétractation Feltro', recuTexte: 'Nous avons bien reçu votre demande de rétractation du contrat « Feltro, licence ».', champs: ['Nom', 'E-mail', 'E-mail ou date d\'achat', 'Reçue le'], rembourse: 'Le remboursement se fait avec le moyen de paiement utilisé, au plus tard sous 14 jours. La licence est ensuite désactivée.', incomplet: 'Il manque une information.', incompletDetail: 'Merci de revenir en arrière et d\'indiquer votre nom, votre e-mail et ce qui permet de retrouver l\'achat.', rate: 'Votre demande n\'est pas partie.', rateDetail: 'Écrivez-nous directement, votre demande comptera à la date de votre message :',
   },
   en: {
     produit: 'Feltro, licence', deux: ':', conditions: 'en/terms/', aide: 'en/help/', retrait: 'en/withdrawal/', cgv: 'terms of sale', fichier: 'Feltro terms of sale.html',
-    titre: 'Thank you, here is your key.', colle: 'For the Windows app or another device: Settings, Licence, View, “I already bought it”. Paste the key, then click Continue. Keep it: it works on 5 devices. You can also click “Sign in” in Feltro with this email address: the licence activates by itself and your progress syncs across your devices.', ouvrir: 'Activate and open Feltro', perdue: 'Lost your key? Ask for it again here',
-    recap: 'Your order', contenu: ['As many scores of your own as you like, and all 33 Feltro pieces', 'On 5 devices of yours, with no time limit, version 1 updates included', 'Key delivered immediately, on screen and by email'], unique: 'One payment, no subscription.', accepte: ['By ordering, you accept the ', '. You have 14 days to change your mind, even if you have already used your key.'], payer: (p) => `Order and pay ${p}`, retour: 'Back to the site', carte: 'Payment takes place on Stripe. Your card number never reaches us.',
+    titre: 'Thank you, your licence is active.', compte: 'Account', actif: 'It is linked to the account you paid with. On another device, click “Sign in” in Feltro with the same email address: the licence activates by itself, on 5 devices, and your progress follows you.', ouvrir: 'Open Feltro', colle: 'For the Windows app or another device: Settings, Licence, View, “I already bought it or have a key”. Paste the key, then click Continue. Keep it: it works on 5 devices. You can also click “Sign in” in Feltro with this email address: the licence activates by itself.', activer: 'Activate and open Feltro',
+    recap: 'Your order', contenu: ['As many scores of your own as you like, and all 33 Feltro pieces', 'On 5 devices of yours, with no time limit, version 1 updates included', 'Licence activated on your account straight away'], unique: 'One payment, no subscription.', accepte: ['By ordering, you accept the ', '. You have 14 days to change your mind, even if you have already used the licence.'], payer: (p) => `Order and pay ${p}`, retour: 'Back to the site', carte: 'Payment takes place on Stripe. Your card number never reaches us.', surCompte: 'The licence will be active on the account', deja: 'This account already has the licence.', dejaDetail: 'There is nothing to pay. Open Feltro and sign in with this address.',
     message: (u) => `By paying, you accept the terms of sale: ${u} You have 14 days to withdraw.`, source: 'How did you hear about Feltro?', sources: ['A teacher or a friend', 'Google', 'A video', 'A forum or website', 'Other'],
-    attente: 'Your payment is being processed.', attenteDetail: 'Reload this page in a minute. Your key is also sent by email.', parti: 'Your key is in your email.', partiDetail: 'For safety, this page only shows it for 24 hours after the purchase. No email? Look in your spam folder, then write to us.',
+    attente: 'Your payment is being processed.', attenteDetail: 'Reload this page in a minute. An email will tell you as soon as the licence is active.',
     inconnu: "We cannot find this purchase.", inconnuDetail: 'Check your confirmation email, or write to us.', ferme: 'Sales are not open yet.', pays: 'Sales are not open in your country yet.', libre: 'The free version already works.', panne: 'The service is not responding.', panneDetail: 'Try again in a few minutes.',
-    sujet: 'Your Feltro key', total: 'Total paid', le: 'on', retract: 'You have 14 days to change your mind, no reason needed. To withdraw from the contract:', joint: 'The terms of sale are attached to this email.', client: 'Customer',
-    recu: 'Your withdrawal is recorded.', recuDetail: (d, e) => `Received on ${d}. An acknowledgement is on its way to ${e}. You are refunded by the payment method you used, within 14 days.`, recuSujet: 'Acknowledgement of your Feltro withdrawal', recuTexte: 'We have received your withdrawal from the contract “Feltro, licence”.', champs: ['Name', 'Email', 'Key, date or purchase email', 'Received on'], rembourse: 'You are refunded by the payment method you used, within 14 days. The key is then disabled.', incomplet: 'Something is missing.', incompletDetail: 'Go back and fill in your name, your email and something that identifies your purchase.', rate: 'Your request was not sent.', rateDetail: 'Write to us directly, and your request will count from the date of your message:',
+    sujet: 'Your Feltro key', sujetAchat: 'Your Feltro licence is active', total: 'Total paid', le: 'on', retract: 'You have 14 days to change your mind, no reason needed. To withdraw from the contract:', joint: 'The terms of sale are attached to this email.', client: 'Customer',
+    recu: 'Your withdrawal is recorded.', recuDetail: (d, e) => `Received on ${d}. An acknowledgement is on its way to ${e}. You are refunded by the payment method you used, within 14 days.`, recuSujet: 'Acknowledgement of your Feltro withdrawal', recuTexte: 'We have received your withdrawal from the contract “Feltro, licence”.', champs: ['Name', 'Email', 'Purchase email or date', 'Received on'], rembourse: 'You are refunded by the payment method you used, within 14 days. The licence is then disabled.', incomplet: 'Something is missing.', incompletDetail: 'Go back and fill in your name, your email and something that identifies your purchase.', rate: 'Your request was not sent.', rateDetail: 'Write to us directly, and your request will count from the date of your message:',
   },
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -74,10 +74,10 @@ const montant = () => {
 };
 const euros = (n, l, devise = 'eur') => new Intl.NumberFormat(l === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: devise, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
 
-async function stripe(env, chemin, corps) {
+async function stripe(env, chemin, corps, unique) {
   const rep = await fetch(`https://api.stripe.com/v1/${chemin}`, {
     method: corps ? 'POST' : 'GET',
-    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Stripe-Version': VERSION, ...(corps && { 'Content-Type': 'application/x-www-form-urlencoded' }) },
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'Stripe-Version': VERSION, ...(corps && { 'Content-Type': 'application/x-www-form-urlencoded' }), ...(unique && { 'Idempotency-Key': unique }) },
     body: corps && new URLSearchParams(corps).toString(),
   });
   if (rep.status === 404) return null;
@@ -85,7 +85,7 @@ async function stripe(env, chemin, corps) {
   return rep.json();
 }
 const equipe = (env) => !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.RESEND_API_KEY && env.SECRET_LICENCES);
-const pret = (env) => !!CONFIG.ouvert && equipe(env);
+const pret = (env) => !!CONFIG.ouvert && equipe(env) && !!env.DATABASE_URL;
 const hmac = (secret, usage) => crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage]);
 const hexa = (tampon) => [...new Uint8Array(tampon)].map((o) => o.toString(16).padStart(2, '0')).join('');
 const octets = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
@@ -113,28 +113,59 @@ const refus = (requete, env, l) => {
 };
 const retourPrix = (l) => `/${l === 'en' ? 'en/#price' : '#prix'}`;
 
-function commande(requete, env, l) {
+// Pas de paiement sans compte : le billet, donné par l'appli à un client connecté, dit à quel compte va la licence.
+const versAppli = () => new Response(null, { status: 303, headers: { Location: '/app/#acheter', 'Cache-Control': 'no-store' } });
+const dejaPaye = (l) => page(409, l, MOTS[l].deja, `<p>${MOTS[l].dejaDetail}</p><p><a class="bouton" href="/app/#achat">${MOTS[l].ouvrir}</a></p>`);
+
+async function commande(requete, env, l, billet) {
   const m = MOTS[l], non = refus(requete, env, l);
   if (non) return non;
-  return page(200, l, m.recap, `<h2>${m.produit}</h2><p class="montant">${euros(montant(), l)}</p><p>${m.unique} ${l === 'en' ? CONFIG.tvaEn : esc(CONFIG.vendeur.tva)}.</p><ul>${m.contenu.map((x) => `<li>${x}</li>`).join('')}</ul><p>${m.accepte[0]}<a href="/${m.conditions}">${m.cgv}</a>${m.accepte[1]}</p><form method="post" action="/api/acheter?l=${l}"><button class="bouton">${m.payer(euros(montant(), l))}</button></form><p><a href="${retourPrix(l)}">${m.retour}</a></p><p><small>${m.carte}</small></p>`);
+  const client = await espace.lireBillet(env, billet);
+  if (!client) return versAppli();
+  return page(200, l, m.recap, `<h2>${m.produit}</h2><p class="montant">${euros(montant(), l)}</p><p>${m.unique} ${l === 'en' ? CONFIG.tvaEn : esc(CONFIG.vendeur.tva)}.</p><ul>${m.contenu.map((x) => `<li>${x}</li>`).join('')}</ul><p>${m.surCompte} <b>${esc(client.email)}</b>.</p><p>${m.accepte[0]}<a href="/${m.conditions}">${m.cgv}</a>${m.accepte[1]}</p><form method="post" action="/api/acheter?l=${l}"><input type="hidden" name="t" value="${esc(billet)}"><button class="bouton">${m.payer(euros(montant(), l))}</button></form><p><a href="${retourPrix(l)}">${m.retour}</a></p><p><small>${m.carte}</small></p>`);
 }
 
 async function acheter(requete, env, l) {
   const m = MOTS[l], non = refus(requete, env, l);
   if (non) return non;
+  const billet = new URLSearchParams((await requete.text()).slice(0, 2000)).get('t'), client = await espace.lireBillet(env, billet);
+  if (!client) return versAppli();
+  const { cles, incomplet } = await admin.clesDe(env, client.email);
+  if (cles.some((c) => !c.fin)) return dejaPaye(l);
+  if (incomplet) return panne(l);
   const cgv = `${CONFIG.site}/${m.conditions}`, choix = {};
   m.sources.forEach((x, i) => { choix[`custom_fields[0][dropdown][options][${i}][label]`] = x; choix[`custom_fields[0][dropdown][options][${i}][value]`] = ['relation', 'google', 'video', 'forum', 'autre'][i]; });
-  const s = await stripe(env, 'checkout/sessions', {
-    mode: 'payment', locale: l, submit_type: 'pay',
+  const commande = {
+    mode: 'payment', locale: l, customer_email: client.email, submit_type: 'pay',
     'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': 'eur', 'line_items[0][price_data][unit_amount]': Math.round(montant() * 100), 'line_items[0][price_data][product_data][name]': m.produit,
-    'metadata[produit]': 'feltro', 'metadata[langue]': l,
-    'payment_intent_data[metadata][produit]': 'feltro', 'payment_intent_data[description]': 'Feltro, licence', 'payment_intent_data[statement_descriptor_suffix]': 'FELTRO',
+    'metadata[produit]': 'feltro', 'metadata[langue]': l, 'metadata[courriel]': client.email,
+    'payment_intent_data[metadata][produit]': 'feltro', 'payment_intent_data[metadata][courriel]': client.email, 'payment_intent_data[description]': 'Feltro, licence', 'payment_intent_data[statement_descriptor_suffix]': 'FELTRO',
     'invoice_creation[enabled]': 'true', 'invoice_creation[invoice_data][description]': m.produit, 'invoice_creation[invoice_data][footer]': l === 'en' ? CONFIG.tvaEn : CONFIG.vendeur.tva, 'invoice_creation[invoice_data][metadata][produit]': 'feltro',
     'custom_fields[0][key]': 'source', 'custom_fields[0][type]': 'dropdown', 'custom_fields[0][optional]': 'true', 'custom_fields[0][label][type]': 'custom', 'custom_fields[0][label][custom]': m.source, ...choix,
     'custom_text[submit][message]': m.message(cgv),
+    // Compte Stripe partagé avec Lavis Studio : l'acheteur doit voir Feltro.
+    'branding_settings[display_name]': 'Feltro', 'branding_settings[button_color]': '#a81c38', 'branding_settings[icon][type]': 'url', 'branding_settings[icon][url]': `${CONFIG.site}/app/marque/icone-512.png`,
     success_url: `${CONFIG.site}/api/merci?l=${l}&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${CONFIG.site}${retourPrix(l)}`,
-  });
+  };
+  // Double clic : même page de paiement. Autre onglet : l'ancienne page est fermée, pour ne jamais payer deux fois.
+  const s = await stripe(env, 'checkout/sessions', commande, `achat-${await admin.sha(`${billet}|${JSON.stringify(commande)}`)}`);
+  const avant = await espace.noterAchat(env, client.h, s.id);
+  if (avant && avant !== s.id) {
+    try {
+      const x = await fermerCaisse(env, avant), enCours = x?.payment_intent?.status === 'processing';
+      if (enCours || (x?.payment_status === 'paid' && (await admin.clesDe(env, client.email)).cles.some((c) => !c.fin))) {
+        await fermerCaisse(env, s.id);
+        await espace.noterAchat(env, client.h, avant);
+        return enCours ? page(200, l, m.attente, `<p>${m.attenteDetail}</p>`) : dejaPaye(l);
+      }
+    } catch (e) { await espace.noterAchat(env, client.h, avant); throw e; }
+  }
   return new Response(null, { status: 303, headers: { Location: s.url, 'Cache-Control': 'no-store' } });
+}
+
+// Rend l'ancienne page de paiement si elle ne peut plus être fermée : déjà payée, en cours ou expirée.
+async function fermerCaisse(env, id) {
+  try { await stripe(env, `checkout/sessions/${id}/expire`, {}); return null; } catch { return stripe(env, `checkout/sessions/${id}?expand[]=payment_intent`); }
 }
 
 async function merci(url, env, l) {
@@ -142,9 +173,7 @@ async function merci(url, env, l) {
   const s = /^cs_[A-Za-z0-9_]{10,200}$/.test(id) && env.STRIPE_SECRET_KEY && env.SECRET_LICENCES ? await stripe(env, `checkout/sessions/${id}`) : null;
   if (s?.metadata?.produit !== 'feltro') return page(404, l, m.inconnu, `<p>${m.inconnuDetail}</p>${courrier()}`);
   if (s.payment_status !== 'paid') return page(200, l, m.attente, `<p>${m.attenteDetail}</p>`);
-  if (Date.now() / 1000 - s.created > JOUR) return page(200, l, m.parti, `<p>${m.partiDetail}</p>${courrier()}`);
-  const cle = esc(await versCle(env, s.payment_intent));
-  return page(200, l, m.titre, `<p class="cle">${cle}</p><p><a class="bouton" href="/app/#cle=${cle}">${m.ouvrir}</a></p><p>${m.colle}</p>`);
+  return page(200, l, m.titre, `<p><a class="bouton" href="/app/#achat">${m.ouvrir}</a></p><p>${m.actif}</p>`);
 }
 
 async function signatureValable(corps, entete, secret) {
@@ -176,12 +205,13 @@ async function conditionsJointes(env, l) {
   return [{ filename: MOTS[l].fichier, content: btoa(s) }];
 }
 
-async function envoyerCle(env, s) {
+const acheteur = (s) => s.metadata.courriel || s.customer_details.email;
+async function confirmerAchat(env, s) {
   const l = s.metadata.langue === 'en' ? 'en' : 'fr', m = MOTS[l], d = m.deux, cle = await versCle(env, s.payment_intent), v = CONFIG.vendeur;
   const date = new Date(s.created * 1000).toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { timeZone: 'Europe/Paris' });
-  await stripe(env, `payment_intents/${s.payment_intent}`, { 'metadata[cle]': cle, 'metadata[courriel]': s.customer_details.email, 'metadata[nom]': String(s.customer_details.name ?? '').slice(0, 200) });
-  const lignes = [m.titre, cle, `${m.ouvrir}${d} ${CONFIG.site}/app/#cle=${cle}`, m.colle, `${m.perdue}${d} ${CONFIG.site}/${l === 'en' ? 'en/key' : 'cle'}/`, `${m.produit}. ${m.total}${d} ${euros(s.amount_total / 100, l, s.currency)}, ${m.le} ${date}. ${l === 'en' ? CONFIG.tvaEn : v.tva}.${s.customer_details.name ? ` ${m.client}${d} ${s.customer_details.name}.` : ''}`, `${m.retract} ${CONFIG.site}/${m.retrait}`, m.joint, `${v.nom} EI, ${v.adresse}. SIRET ${v.siret}. ${v.telephone}. ${CONFIG.contact}`];
-  await poster(env, s.payment_intent, { to: s.customer_details.email, subject: m.sujet, text: lignes.join('\n\n'), html: enHtml(lignes, 1), attachments: await conditionsJointes(env, l) });
+  await stripe(env, `payment_intents/${s.payment_intent}`, { 'metadata[cle]': cle, 'metadata[courriel]': acheteur(s), 'metadata[nom]': String(s.customer_details.name ?? '').slice(0, 200) });
+  const lignes = [m.titre, `${m.compte}${d} ${acheteur(s)}`, `${m.ouvrir}${d} ${CONFIG.site}/app/#achat`, m.actif, `${m.produit}. ${m.total}${d} ${euros(s.amount_total / 100, l, s.currency)}, ${m.le} ${date}. ${l === 'en' ? CONFIG.tvaEn : v.tva}.${s.customer_details.name ? ` ${m.client}${d} ${s.customer_details.name}.` : ''}`, `${m.retract} ${CONFIG.site}/${m.retrait}`, m.joint, `${v.nom} EI, ${v.adresse}. SIRET ${v.siret}. ${v.telephone}. ${CONFIG.contact}`];
+  await poster(env, s.payment_intent, { to: acheteur(s), subject: m.sujetAchat, text: lignes.join('\n\n'), html: enHtml(lignes, 1), attachments: await conditionsJointes(env, l) });
 }
 
 const suivable = (env) => !!(env.RESEND_API_KEY && CONFIG.expediteur && CONFIG.retours);
@@ -291,8 +321,8 @@ async function notification(requete, env, ctx) {
   const e = JSON.parse(corps), s = e.data?.object;
   if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(e.type) && s?.metadata?.produit === 'feltro' && s.payment_status === 'paid') {
     if (!equipe(env) || !CONFIG.expediteur) return json(503, { erreur: 'envoi de la clé non configuré' });
-    await envoyerCle(env, s);
-    await admin.indexer(env, s.customer_details.email, s.payment_intent).catch((x) => console.error('index', x.message));
+    await confirmerAchat(env, s);
+    await admin.indexer(env, acheteur(s), s.payment_intent).catch((x) => console.error('index', x.message));
   }
   if (suivable(env)) await plusTard(ctx, () => suivi(env, e));
   return json(200, { recu: true });
@@ -387,6 +417,8 @@ async function brancher(env, cle, activation, action = 'activer', parCompte = fa
   const actif = liste.slice(-ACTIFS).includes(activation);
   if (action === 'verifier') return [200, { valide: actif, fin }];
   if (actif) return [200, { valide: true, activation, fin }];
+  // Sans nouvelle connexion, un appareil ne prend jamais la place d'un autre.
+  if (action === 'reprendre' && liste.length >= ACTIFS) return [403, { valide: false, raison: 'appareils' }];
   if (liste.length >= ACTIVATIONS) {
     if (!parCompte) return [403, { valide: false, raison: 'appareils' }];
     for (const vieux of liste.slice(0, liste.length - ACTIVATIONS + 1)) await fiche.retirer(vieux);
@@ -417,7 +449,7 @@ const aiguiller = async (requete, env, ctx) => {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(requete);
     try {
       if (requete.method === 'OPTIONS' && partage) return new Response(null, { status: 204, headers: PARTAGE });
-      if (route === 'GET /api/acheter') return commande(requete, env, l);
+      if (route === 'GET /api/acheter') return await commande(requete, env, l, url.searchParams.get('t'));
       if (route === 'POST /api/acheter') return await acheter(requete, env, l);
       if (route === 'GET /api/merci') return await merci(url, env, l);
       if (route === 'POST /api/stripe') return await notification(requete, env, ctx);
