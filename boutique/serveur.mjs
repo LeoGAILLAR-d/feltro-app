@@ -2,7 +2,7 @@ import { CONFIG } from './config.mjs';
 import administration from './admin.mjs';
 import comptes from './compte.mjs';
 
-const ACTIFS = 5, ACTIVATIONS = 10, VERSION = '2024-06-20', JOUR = 86400, PLAFOND = 40, HSTS = 'max-age=31536000';
+const ACTIFS = 5, ACTIVATIONS = 10, VERSION = '2024-06-20', JOUR = 86400, PLAFOND = 80, HSTS = 'max-age=31536000';
 const CANAUX = ['tiktok', 'youtube', 'instagram', 'professeurs', 'reddit', 'hn'];
 const PAYS = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK GP MQ GF RE YT MF'.split(' ');
 const MOTS = {
@@ -376,7 +376,8 @@ async function licence(action, requete, env) {
   const [code, corps] = await brancher(env, demande.cle, demande.activation, action);
   return json(code, corps, PARTAGE);
 }
-async function brancher(env, cle, activation, action = 'activer') {
+// « parCompte » : adresse d'achat prouvée par un code. Les plus vieux appareils laissent la place, au lieu de bloquer un client.
+async function brancher(env, cle, activation, action = 'activer', parCompte = false) {
   const saisie = String(cle ?? '').replace(/\s/g, ''), offerte = !!admin.ident(saisie);
   if (offerte ? !env.CLES : !env.STRIPE_SECRET_KEY) return [503, { erreur: 'non configuré' }];
   const fiche = await (offerte ? admin.offerte(env, saisie) : achetee(env, saisie));
@@ -386,7 +387,10 @@ async function brancher(env, cle, activation, action = 'activer') {
   const actif = liste.slice(-ACTIFS).includes(activation);
   if (action === 'verifier') return [200, { valide: actif, fin }];
   if (actif) return [200, { valide: true, activation, fin }];
-  if (liste.length >= ACTIVATIONS) return [403, { valide: false, raison: 'appareils' }];
+  if (liste.length >= ACTIVATIONS) {
+    if (!parCompte) return [403, { valide: false, raison: 'appareils' }];
+    for (const vieux of liste.slice(0, liste.length - ACTIVATIONS + 1)) await fiche.retirer(vieux);
+  }
   const id = hexa(crypto.getRandomValues(new Uint8Array(6)));
   const apres = await fiche.ajouter(id);
   if (apres.length > ACTIVATIONS) {

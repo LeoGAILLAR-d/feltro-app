@@ -82,14 +82,22 @@ export async function synchroniser(progression) {
   const c = progression.compte;
   if (!c?.jeton) return false;
   try {
-    const distant = await appeler('progres', { jeton: c.jeton });
-    const fusion = fusionner(progression, distant.progres || {});
-    Object.assign(progression, fusion);
-    await appeler('progres', { jeton: c.jeton, progres: fusion });
-    c.synchro = Date.now();
-    return true;
+    for (let essai = 1; ; essai++) {
+      const distant = await appeler('progres', { jeton: c.jeton });
+      // Compte fermé ou changé pendant l'attente : ne rien mélanger.
+      if (progression.compte !== c) return false;
+      if (distant.jeton) c.jeton = distant.jeton;
+      const fusion = fusionner(progression, distant.progres || {});
+      Object.assign(progression, fusion);
+      try { await appeler('progres', { jeton: c.jeton, progres: fusion, base: distant.maj }); } catch (e) {
+        if (e.code === 'conflit' && essai < 4) continue;
+        throw e;
+      }
+      c.synchro = Date.now();
+      return true;
+    }
   } catch (e) {
-    if (e.code === 'session') fermerSession(progression);
+    if (e.code === 'session' && progression.compte === c) fermerSession(progression);
     return false;
   }
 }

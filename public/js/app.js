@@ -562,7 +562,7 @@ async function lister(graver = true) {
   if (!noms.length) $('miennes').classList.remove('gere');
   $('a-debloquer').hidden = complet();
   $('a-debloquer-dit').textContent = t('{n} morceaux offerts, {m} avec la licence.', { n: offerts.filter((m) => m.libre).length, m: offerts.filter((m) => !m.libre).length });
-  $('debloquer').textContent = enLigne && BOUTIQUE.prix ? t('Débloquer pour {prix}', { prix: euros(BOUTIQUE.prix) }) : t('Voir la licence');
+  $('debloquer').textContent = enLigne && BOUTIQUE.lien ? t('Débloquer pour {prix}', { prix: euros(BOUTIQUE.prix) }) : t('Voir la licence');
   ranger();
   if (graver) graverMiennes(noms);
 }
@@ -2493,8 +2493,8 @@ function relancer(texte) {
   let perdue = false;
   if (progression.licence) {
     const suite = await auPlus(4000, reverifier(progression.licence), progression.licence);
-    if (!suite) { delete progression.licence; perdue = true; }
-    else progression.licence = suite;
+    const reste = suite ?? progression.licence.avant;
+    if (reste) progression.licence = reste; else { delete progression.licence; perdue = true; }
     sauver();
   }
   if (progression.compte && navigator.onLine) await auPlus(4000, synchroniser(progression).then(sauver));

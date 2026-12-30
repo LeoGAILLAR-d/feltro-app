@@ -1,5 +1,5 @@
 export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, hexa, memeSecret, reseau, limiter, reserver, brancher, admin, plat }) {
-  const MINUTES = 10, ESSAIS = 5, AN = 365 * 86400000, POIDS = 300000;
+  const MINUTES = 10, ESSAIS = 5, AN = 365 * 86400000, MOIS = 30 * 86400000, POIDS = 300000;
   // Refusés par jsonb : caractère nul et demi-caractères.
   const INTERDIT = /\\u(0000|d[89a-f])/i;
   const TEXTES = {
@@ -31,7 +31,7 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
   }
   const choisir = (cles) => cles.find((c) => !c.fin) ?? [...cles].sort((a, b) => b.fin - a.fin)[0];
 
-  // shortcut: les inscriptions partagent le plafond de 40 e-mails par jour (PLAFOND), le relever avec une offre Resend payante, et ajouter Turnstile en cas d'abus.
+  // shortcut: les inscriptions partagent le plafond de 80 e-mails par jour (PLAFOND, 100 chez Resend, ventes non comptées), le relever avec une offre Resend payante, et ajouter Turnstile en cas d'abus.
   async function demanderCode(env, d, requete) {
     const email = admin.adresse(d.email), l = d.langue === 'en' ? 'en' : 'fr';
     if (!email) return rep(400, { erreur: 'email' });
@@ -40,7 +40,7 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     const parAdresse = limiter('compte-adresse', h, 3);
     if (!parAdresse) return rep(429, { erreur: 'trop' });
     try {
-      if (!(await reserver(env, 1, 10))) { parAdresse.rendre(); return rep(503, { erreur: 'plein' }); }
+      if (!(await reserver(env, 1, 15))) { parAdresse.rendre(); return rep(503, { erreur: 'plein' }); }
       const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0'), sceauCode = await sceau(env, `code|${h}|${code}`);
       await sql(env, 'delete from feltro.codes where fin < $1', Date.now());
       await sql(env, 'insert into feltro.codes (id, sceau, fin) values ($1, $2, $3) on conflict (id) do update set sceau = excluded.sceau, fin = excluded.fin, essais = 0', prive(h), sceauCode, Date.now() + MINUTES * 60000);
@@ -62,7 +62,7 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     const nouveau = (await sql(env, 'insert into feltro.comptes (id, email, cree) values ($1, $2, $3) on conflict (id) do nothing returning id', id, email.toLowerCase(), Date.now())).length > 0;
     const { cles, incomplet } = await admin.clesDe(env, email), cle = choisir(cles), reponse = { jeton: await jeton(env, h), nouveau };
     if (!cle) return rep(200, incomplet ? { ...reponse, souci: 'service' } : reponse);
-    const [, corps] = await brancher(env, cle.cle, d.activation).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
+    const [, corps] = await brancher(env, cle.cle, d.activation, 'activer', true).catch((e) => { console.error('compte licence', e.message); return [502, {}]; });
     if (!corps.valide) return rep(200, { ...reponse, souci: corps.raison || 'service' });
     return rep(200, { ...reponse, licence: { cle: cle.cle, activation: corps.activation, fin: corps.fin || 0 } });
   }
@@ -73,12 +73,15 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (d.progres !== undefined) {
       const texte = JSON.stringify(d.progres);
       if (!d.progres || typeof d.progres !== 'object' || Array.isArray(d.progres) || texte.length > POIDS || INTERDIT.test(texte)) return rep(400, { erreur: 'progres' });
-      const maj = Date.now();
-      await sql(env, 'update feltro.comptes set progres = $2::jsonb, maj = $3 where id = $1', prive(h), texte, maj);
-      return rep(200, { maj });
+      // « base » : version relue avant la fusion. Si un autre appareil a écrit depuis, l'appli relit et fusionne de nouveau.
+      const base = Number.isSafeInteger(d.base) ? d.base : -1;
+      const [ecrit] = await sql(env, 'update feltro.comptes set progres = $2::jsonb, maj = greatest(maj + 1, $3) where id = $1 and ($4::bigint < 0 or maj = $4::bigint) returning maj', prive(h), texte, Date.now(), base);
+      return ecrit ? rep(200, { maj: Number(ecrit.maj) }) : rep(409, { erreur: 'conflit' });
     }
     const [compte] = await sql(env, 'select maj, progres from feltro.comptes where id = $1', prive(h));
-    return rep(200, { maj: Number(compte?.maj ?? 0), progres: compte?.progres ?? null });
+    // Session prolongée tant que l'appli sert : sinon un client perdrait sa licence sans prévenir au bout d'un an.
+    const age = Date.now() - parseInt(d.jeton.split('.')[1], 36);
+    return rep(200, { maj: Number(compte?.maj ?? 0), progres: compte?.progres ?? null, ...(age > MOIS && { jeton: await jeton(env, h) }) });
   }
 
   async function supprimer(env, d) {

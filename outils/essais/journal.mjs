@@ -73,4 +73,26 @@ assert.equal(changerProprietaire(p, 'leo@x.fr'), true);
 assert.deepEqual([p.morceaux, p.journal], [{ 'perso.mid': { titre: 'Perso', dessin: 'd' } }, {}]);
 assert.equal(changerProprietaire(p, 'ANA@x.fr'), true);
 assert.deepEqual([p.morceaux['morceaux/ode'], p.morceaux['perso.mid'].pct, p.journal.x.s], [{ pct: 40 }, 50, 5], 'retrouvés au retour');
+
+// Synchro : un autre appareil écrit pendant la fusion, ou le compte change pendant l'attente.
+const { synchroniser, brancher } = await module(`let appeler; export const brancher = (f) => { appeler = f; };\nconst completion = (f) => f?.pct ?? 0;\n${lire('score.js').replace(/^export /gm, '')}\n${source.slice(source.indexOf('const rang'))}`);
+let serveur = { maj: 1, progres: { morceaux: { a: { pct: 1 } } } }, tour = 0;
+brancher(async (_, d) => {
+  if (!d.progres) return structuredClone(serveur);
+  if (++tour === 1) serveur = { maj: 2, progres: { morceaux: { b: { pct: 2 } } } };
+  if (d.base !== serveur.maj) throw Object.assign(new Error(), { code: 'conflit' });
+  serveur = { maj: 3, progres: structuredClone(d.progres) };
+  return { maj: 3 };
+});
+const q = { morceaux: { c: { pct: 3 } }, journal: {}, compte: { email: 'a@x.fr', jeton: 'j' } };
+assert.equal(await synchroniser(q), true);
+assert.deepEqual([Object.keys(serveur.progres.morceaux).sort(), Object.keys(q.morceaux).sort()], [['a', 'b', 'c'], ['a', 'b', 'c']], 'aucun appareil ne perd ses progrès');
+const autre = { email: 'b@x.fr', jeton: 'k' }, z = { morceaux: {}, journal: {}, compte: { email: 'a@x.fr', jeton: 'j' } };
+brancher(async () => { z.compte = autre; return { maj: 1, progres: { morceaux: { prive: { pct: 9 } } } }; });
+assert.equal(await synchroniser(z), false);
+assert.deepEqual([z.morceaux, z.compte], [{}, autre], 'rien ne passe dans le compte ouvert entre-temps');
+brancher(async () => { z.compte = autre; throw Object.assign(new Error(), { code: 'session' }); });
+z.compte = { email: 'a@x.fr', jeton: 'j' };
+await synchroniser(z);
+assert.equal(z.compte, autre, 'la fin d\'une session ne ferme pas la suivante');
 console.log('journal : tout passe');
