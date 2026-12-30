@@ -85,8 +85,9 @@ export function fusionner(local = {}, distant = {}) {
   return { morceaux, journal };
 }
 
-// Un autre compte sur le même appareil : les progrès du précédent sont mis de côté, jamais mélangés.
-export function changerProprietaire(progression, email) {
+// Un autre compte sur le même appareil : les progrès du précédent sont mis de côté, et ajoutés aussi au nouveau si le joueur le demande.
+export const dUnAutre = ({ proprietaire, morceaux }, email) => !!proprietaire && proprietaire !== email.toLowerCase() && Object.values(morceaux ?? {}).some((f) => rang(f).some(Boolean) || f.recital);
+export function changerProprietaire(progression, email, ajouter = false) {
   const moi = email.toLowerCase(), avant = progression.proprietaire;
   progression.proprietaire = moi;
   if (!avant || avant === moi) return false;
@@ -96,6 +97,7 @@ export function changerProprietaire(progression, email) {
   progression.journal = { ...siens.journal };
   // Les partitions ajoutées restent sur l'appareil : elles gardent leur titre et leur couverture.
   for (const [k, { titre, dessin }] of Object.entries(morceaux)) if (!k.startsWith('morceaux/')) progression.morceaux[k] ??= { titre, dessin };
+  if (ajouter) Object.assign(progression, fusionner(progression, structuredClone({ morceaux, journal })));
   delete progression.dernier;
   return true;
 }
@@ -117,11 +119,13 @@ export async function synchroniser(progression) {
       if (distant.jeton) c.jeton = distant.jeton;
       const fusion = fusionner(progression, distant.progres || {});
       Object.assign(progression, fusion);
+      // Heure de la fusion, pas de la réponse : un résultat obtenu pendant l'envoi reste à envoyer.
+      const fusionne = Date.now();
       try { await appeler('progres', { jeton: c.jeton, progres: fusion, base: distant.maj }); } catch (e) {
         if (e.code === 'conflit' && essai < 4) continue;
         throw e;
       }
-      c.synchro = Date.now();
+      c.synchro = fusionne;
       return true;
     }
   } catch (e) {

@@ -139,6 +139,7 @@ export const EN = { ...BASE, ...{
   "Déconnexion effectuée.": "Signed out.",
   "Supprimer ton compte ? Tes progrès en ligne seront effacés. Ton achat reste valable.": "Delete your account? Your online progress will be erased. Your purchase remains valid.",
   "Compte supprimé.": "Account deleted.",
+  "Les progrès de cet appareil appartiennent au compte {adresse}. Les ajouter aussi à celui-ci ?": "The progress on this device belongs to the account {adresse}. Add it to this one too?",
   "Pas de connexion à Internet.": "No internet connection.",
   "Le service ne répond pas. Réessaie dans quelques minutes.": "The service is not responding. Try again in a few minutes.",
   "Valider": "Confirm",

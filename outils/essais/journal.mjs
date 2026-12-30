@@ -7,7 +7,7 @@ const module = (code) => import(`data:text/javascript,${encodeURIComponent(code)
 const { record, serie, joursJoues, semaine, noter, noterJustesse, justesse, cleJour } = await module(lire('journal.js'));
 // compte.js importe d'autres modules et lit document : seule la partie fusion est chargée.
 const source = lire('compte.js');
-const { fusionner, changerProprietaire, fermerSession } = await module(`const completion = (f) => f?.pct ?? 0;\n${lire('score.js').replace(/^export /gm, '')}\n${source.slice(source.indexOf('const rang'), source.indexOf('export async function synchroniser'))}`);
+const { fusionner, dUnAutre, changerProprietaire, fermerSession } = await module(`const completion = (f) => f?.pct ?? 0;\n${lire('score.js').replace(/^export /gm, '')}\n${source.slice(source.indexOf('const rang'), source.indexOf('export async function synchroniser'))}`);
 
 const jour = (a, m, j) => new Date(a, m - 1, j, 12);
 const joues = (...cles) => Object.fromEntries(cles.map((k) => [k, { s: 60 }]));
@@ -73,6 +73,12 @@ assert.equal(changerProprietaire(p, 'leo@x.fr'), true);
 assert.deepEqual([p.morceaux, p.journal], [{ 'perso.mid': { titre: 'Perso', dessin: 'd' } }, {}]);
 assert.equal(changerProprietaire(p, 'ANA@x.fr'), true);
 assert.deepEqual([p.morceaux['morceaux/ode'], p.morceaux['perso.mid'].pct, p.journal.x.s], [{ pct: 40 }, 50, 5], 'retrouvés au retour');
+// Le joueur peut aussi emporter dans le nouveau compte ce qu'il a joué sur l'appareil.
+assert.deepEqual([dUnAutre(p, 'leo@x.fr'), dUnAutre(p, 'ANA@x.fr'), dUnAutre({ proprietaire: 'ana@x.fr', morceaux: { z: { titre: 'Z' } } }, 'leo@x.fr'), dUnAutre({ morceaux: p.morceaux }, 'leo@x.fr')], [true, false, false, false]);
+assert.equal(changerProprietaire(p, 'leo@x.fr', true), true);
+assert.deepEqual([p.morceaux['morceaux/ode'].pct, p.morceaux['perso.mid'].pct, p.journal.x.s, p.autres['ana@x.fr'].morceaux['morceaux/ode'].pct], [40, 50, 5, 40], 'ajoutés au nouveau, gardés pour l’ancien');
+p.morceaux['morceaux/ode'].pct = 90;
+assert.equal(p.autres['ana@x.fr'].morceaux['morceaux/ode'].pct, 40, 'deux fiches séparées');
 
 // Synchro : un autre appareil écrit pendant la fusion, ou le compte change pendant l'attente.
 const { synchroniser, brancher } = await module(`let appeler; export const brancher = (f) => { appeler = f; };\nconst completion = (f) => f?.pct ?? 0;\n${lire('score.js').replace(/^export /gm, '')}\n${source.slice(source.indexOf('const rang'))}`);
@@ -87,6 +93,12 @@ brancher(async (_, d) => {
 const q = { morceaux: { c: { pct: 3 } }, journal: {}, compte: { email: 'a@x.fr', jeton: 'j' } };
 assert.equal(await synchroniser(q), true);
 assert.deepEqual([Object.keys(serveur.progres.morceaux).sort(), Object.keys(q.morceaux).sort()], [['a', 'b', 'c'], ['a', 'b', 'c']], 'aucun appareil ne perd ses progrès');
+assert.ok(q.compte.synchro > 0 && q.compte.synchro <= Date.now());
+const lente = { morceaux: {}, journal: {}, compte: { email: 'a@x.fr', jeton: 'j' } };
+let joue;
+brancher(async (_, d) => { if (!d.progres) return { maj: 1 }; await new Promise((ok) => setTimeout(ok, 30)); joue = Date.now(); return { maj: 2 }; });
+await synchroniser(lente);
+assert.ok(lente.compte.synchro < joue, 'un résultat obtenu pendant l’envoi reste à envoyer');
 const autre = { email: 'b@x.fr', jeton: 'k' }, z = { morceaux: {}, journal: {}, compte: { email: 'a@x.fr', jeton: 'j' } };
 brancher(async () => { z.compte = autre; return { maj: 1, progres: { morceaux: { prive: { pct: 9 } } } }; });
 assert.equal(await synchroniser(z), false);

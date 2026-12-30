@@ -67,6 +67,8 @@ export class Parcours {
   }
   etendre() { for (const c of [...this.faites]) for (const [i, j] of this.jumelles.get(c) ?? []) this.faites.add(`${i}.${j}`); }
   partager(records, b = null) {
+    // La synchro remplace la fiche du morceau : la progression doit suivre la nouvelle.
+    this.records = records;
     const k = b && cleRecord(b);
     for (const l of this.plages) if (!k || l.includes(k)) reunir(records, k ? [k, ...l.filter((c) => c !== k)] : l);
   }

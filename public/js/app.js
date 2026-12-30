@@ -13,7 +13,7 @@ import { Micro } from './micro.js';
 import { Touches } from './touches.js';
 import { ouvrirStockage, raccourcir, exporter, restaurer, assainir, version } from './stockage.js';
 import { ESSAI, activer, reverifier, empreinte } from './licence.js';
-import { adresseAchat, demanderCode, entrer, licenceDuCompte, supprimerCompte, entrerAvec, partirChez, retourExterne, synchroniser, changerProprietaire, fermerSession } from './compte.js';
+import { adresseAchat, demanderCode, entrer, licenceDuCompte, supprimerCompte, entrerAvec, partirChez, retourExterne, synchroniser, dUnAutre, changerProprietaire, fermerSession } from './compte.js';
 import { BOUTIQUE } from './boutique.js';
 import { noter, derniers, serie, record, joursJoues, semaine, parMorceau, noterJustesse, justesse, cleJour } from './journal.js';
 import { t, langue, nombre, traduirePage } from './langue.js';
@@ -1352,6 +1352,7 @@ function conclure(b) {
     dernier = b;
     noterJustesse(progression.journal, b.trouvees, b.total + b.fausses);
     resultat = enregistrer(records(), b, score.points);
+    envoyerResultat();
     parcours.partager(records(), b);
     const { chaleur } = fiche();
     for (const [k, m] of Object.entries(b.parMesure)) {
@@ -1493,6 +1494,7 @@ async function finirRecital() {
   for (const k of Object.keys(compte)) f.chaleur[k] = Math.round(50 * ((f.chaleur[k] || 0) + Math.min(1, err[k] / compte[k]))) / 100;
   conseil = j.reussi && j.fausses.length + j.total - j.justes < 4 ? null : conseiller({ piece, ...j, jugees: j.entendues });
   sauver();
+  envoyerResultat();
   montrerResultat(j, avant, completion(f), meilleur?.note || 0);
 }
 let gestesResultat = [];
@@ -2260,7 +2262,8 @@ async function connecter(r) {
   }
   if (meme) {
     progression.compte = r.compte;
-    if (changerProprietaire(progression, r.compte.email)) {
+    const ajouter = dUnAutre(progression, r.compte.email) && confirm(t('Les progrès de cet appareil appartiennent au compte {adresse}. Les ajouter aussi à celui-ci ?', { adresse: progression.proprietaire }));
+    if (changerProprietaire(progression, r.compte.email, ajouter)) {
       if (ecran === 'jeu') await montrerBibliotheque();
       nom = piece = brut = null;
       vignettes.clear();
@@ -2344,7 +2347,7 @@ function quitterCompte() {
   afficherLicence();
   relister();
 }
-$('compte-sortir').onclick = () => { quitterCompte(); $('espace').close(); annoncer('Déconnexion effectuée.', 'reussi', 3500); };
+$('compte-sortir').onclick = async () => { if (aSynchroniser() && navigator.onLine) await auPlus(4000, synchroniser(progression)); if (!progression.compte) return; quitterCompte(); $('espace').close(); annoncer('Déconnexion effectuée.', 'reussi', 3500); };
 $('compte-effacer').onclick = () => {
   if (!confirm(t('Supprimer ton compte ? Tes progrès en ligne seront effacés. Ton achat reste valable.'))) return;
   attendre($('compte-dedans'), async () => { await supprimerCompte(progression.compte); quitterCompte(); delete progression.proprietaire; $('espace').close(); annoncer('Compte supprimé.', 'reussi', 3500); });
@@ -2353,6 +2356,10 @@ $('compte-effacer').onclick = () => {
 const aSynchroniser = () => progression.compte && (progression.ecrit || 0) - (progression.compte.synchro || 0) > 2000;
 const synchroniserPlusTard = async () => { if (!aSynchroniser() || !navigator.onLine) return; const etat = () => JSON.stringify([progression.morceaux, progression.journal]), avant = etat(); await synchroniser(progression); sauver(); afficherCompte(); if (etat() !== avant) relister(); };
 setInterval(synchroniserPlusTard, 10 * 60000);
+addEventListener('online', synchroniserPlusTard);
+// Un résultat part au compte aussitôt : l'appareil peut être fermé ou perdu avant le prochain envoi.
+let envoiResultat = 0;
+const envoyerResultat = () => { clearTimeout(envoiResultat); if (progression.compte) envoiResultat = setTimeout(() => navigator.onLine && progression.compte && synchroniser(progression).then(sauver), 3000); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) synchroniserPlusTard(); else if (attendAchat) licenceArrivee(); });
 async function cleDuLien() {
   const retour = retourExterne(location.hash);
