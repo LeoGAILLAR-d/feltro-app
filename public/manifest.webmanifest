@@ -1,0 +1,11 @@
+{
+  "name": "Feltro, piano et partition", "short_name": "Feltro", "lang": "fr", "start_url": ".", "scope": ".", "id": "feltro",
+  "display": "standalone", "background_color": "#171314", "theme_color": "#171314", "categories": ["music", "education"],
+  "description": "Apprendre ses morceaux au piano. La partition suit le jeu.",
+  "icons": [
+    { "src": "marque/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "marque/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "marque/icone-pleine.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [{ "action": ".", "accept": { "application/vnd.recordare.musicxml": [".mxl"], "application/vnd.recordare.musicxml+xml": [".musicxml"], "audio/midi": [".mid", ".midi"] } }]
+}

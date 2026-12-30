@@ -1,0 +1,2 @@
+export const tableau = (tetes, lignes) => `<div class="tableau"><table><thead><tr>${tetes.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${lignes.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+export const reponses = (l, html) => `<details><summary>${l === 'fr' ? 'Voir les réponses' : 'Show the answers'}</summary>${html}</details>`;

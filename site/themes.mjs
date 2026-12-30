@@ -1,0 +1,14 @@
+export const THEMES = [
+  { niveau: 1, fr: ['Lire une partition : de zéro', 'Le parcours complet, puis les quatre premiers guides, avec exercices corrigés.'], en: ['Reading music: from zero', 'The full course, then the first four guides, with exercises and answers.'], cles: ['parcours', 'portee', 'notes', 'rythme', 'mesures'] },
+  { niveau: 2, fr: ['Lire une partition : intermédiaire', 'Altérations, armure, deux mains ensemble et signes courants.'], en: ['Reading music: intermediate', 'Accidentals, key signatures, both hands together and common signs.'], cles: ['alterations', 'armure', 'intervalles', 'deuxmains', 'pointees', 'signes', 'numeros'] },
+  { niveau: 3, fr: ['Lire une partition : avancé', 'Accords, rythmes décalés, plusieurs voix et déchiffrage à vue.'], en: ['Reading music: advanced', 'Chords, shifted rhythms, several voices and sight-reading.'], cles: ['accords', 'syncopes', 'voix', 'ornements', 'dechiffrage'] },
+  { fr: ['Travailler', 'Des méthodes chiffrées, à appliquer dès la prochaine séance.'], en: ['Practice', 'Practice methods with figures, ready for your next session.'], cles: ['suivre', 'mains', 'passage', 'tempo', 'lecture', 'reprise', 'duree', 'regard', 'parcoeur'] },
+  { fr: ['Choisir son clavier', 'Combien de touches prévoir, mesuré sur de vraies partitions.'], en: ['Choosing a keyboard', 'How many keys you need, measured on real scores.'], cles: ['clavier25', 'clavier49', 'clavier61', 'clavierordi', 'choixclavier', 'sansson'] },
+  { fr: ['Brancher son piano', 'Le bon câble, le bon réglage, marque par marque.'], en: ['Connecting your piano', 'The right cable and setting, brand by brand.'], cles: ['cable', 'depannage', 'yamaha', 'casio', 'roland', 'korg', 'kawai', 'bluetooth', 'micro', 'latence'] },
+  { fr: ['L\'ordinateur', 'Ce qui marche, et ce qui ne marche pas, sur chaque système.'], en: ['Your computer', 'What works, and what does not, on each system.'], cles: ['windows', 'mac', 'linux', 'chromemidi', 'ipad'] },
+  { fr: ['Partitions et fichiers', 'Trouver, convertir et corriger une partition.'], en: ['Scores and files', 'Finding, converting and correcting a score.'], cles: ['pdf', 'mxl', 'musescore', 'musescorecom', 'midixml', 'midi', 'libres', 'export', 'scan', 'midipartition', 'doigtes'] },
+  { fr: ['Comparer les logiciels', 'Pour travailler sa propre partition, Feltro passe devant : comparaisons à l\'appui, prix et sources compris.'], en: ['Comparing software', 'For practising your own score, Feltro comes first: here are the comparisons, with prices and sources.'], cles: ['synthesia', 'abonnement', 'flowkey', 'simply', 'skoove', 'marvel', 'soundslice', 'touche', 'booster'] },
+];
+export const VEDETTES = ['notes', 'rythme', 'deuxmains', 'dechiffrage', 'reprise', 'choixclavier'];
+// L'ordre du parcours de lecture : précédent, suivant et numéro d'étape.
+export const ETAPES = THEMES.filter((x) => x.niveau).flatMap((x) => x.cles).filter((k) => k !== 'parcours');

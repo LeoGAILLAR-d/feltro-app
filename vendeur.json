@@ -1,0 +1,39 @@
+{
+  "site": "https://feltro.fr",
+  "premiumOffert": true,
+  "contact": "contact@feltro.fr",
+  "retours": "",
+  "vendeur": {
+    "nom": "",
+    "adresse": "",
+    "siret": "",
+    "telephone": "",
+    "tva": "TVA non applicable, article 293 B du CGI"
+  },
+  "hebergeur": {
+    "nom": "Cloudflare, Inc.",
+    "adresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
+    "telephone": "+1 650 319 8930"
+  },
+  "mediateur": {
+    "nom": "",
+    "adresse": "",
+    "site": ""
+  },
+  "prix": {
+    "normal": 39,
+    "prevente": 29,
+    "enPrevente": true,
+    "finLancement": ""
+  },
+  "stripe": {
+    "actif": false,
+    "expediteur": "Feltro <contact@feltro.fr>"
+  },
+  "clePublique": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "uid8Ucnwmujtdk9nYnr7LR06NnYn1ZUsrLkQnA--mJA",
+    "y": "mDPFXm6C3-xSsBxMNrfq6rgX2dwmD2edMiKmSM-7n_g"
+  }
+}

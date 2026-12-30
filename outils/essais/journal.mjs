@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+process.env.TZ = 'Europe/Paris';
+const lire = (f) => fs.readFileSync(new URL(`../../public/js/${f}`, import.meta.url), 'utf8');
+const module = (code) => import(`data:text/javascript,${encodeURIComponent(code)}`);
+const { record, serie, joursJoues, semaine, noter, noterJustesse, justesse, cleJour } = await module(lire('journal.js'));
+// compte.js importe d'autres modules et lit document : seule la partie fusion est chargée.
+const source = lire('compte.js');
+const { fusionner, changerProprietaire, fermerSession } = await module(`const completion = (f) => f?.pct ?? 0;\n${lire('score.js').replace(/^export /gm, '')}\n${source.slice(source.indexOf('const rang'), source.indexOf('export async function synchroniser'))}`);
+
+const jour = (a, m, j) => new Date(a, m - 1, j, 12);
+const joues = (...cles) => Object.fromEntries(cles.map((k) => [k, { s: 60 }]));
+
+assert.equal(record({}), 0);
+assert.equal(joursJoues({}), 0);
+assert.equal(justesse({}), null);
+assert.equal(semaine({}).length, 7);
+
+const coupe = { ...joues('2026-03-01', '2026-03-02', '2026-03-03', '2026-03-09', '2026-03-10'), '2026-03-04': { s: 59 }, '2026-03-05': {}, '2026-03-06': { f: 1 } };
+assert.equal(serie(coupe, jour(2026, 3, 10)), 2, 'série coupée');
+assert.equal(record(coupe), 3, 'record plus ancien que la série en cours');
+assert.equal(joursJoues(coupe), 6);
+assert.equal(record(joues('2026-02-27', '2026-02-28', '2026-03-01')), 3, 'mois');
+assert.equal(record(joues('2027-01-01', '2026-12-31', '2026-12-30')), 3, 'année');
+for (const cles of [['2026-03-28', '2026-03-29', '2026-03-30'], ['2026-10-24', '2026-10-25', '2026-10-26']]) {
+  assert.equal(record(joues(...cles)), 3, 'changement d\'heure');
+  assert.equal(serie(joues(...cles), new Date(`${cles[2]}T00:30`)), 3);
+}
+
+const s = semaine(joues('2026-03-23', '2026-03-29'), jour(2026, 3, 29));
+assert.deepEqual(s.map((d) => cleJour(d.date)), [23, 24, 25, 26, 27, 28, 29].map((j) => `2026-03-${j}`), 'du lundi au dimanche');
+assert.deepEqual(s.map((d) => d.joue), [true, false, false, false, false, false, true]);
+const courante = semaine({});
+assert.equal(courante.filter((d) => d.aujourdhui).length, 1);
+assert.deepEqual(courante.map((d) => d.futur), courante.map((d) => cleJour(d.date) > cleJour()));
+
+const j = {};
+noterJustesse(j, 0, 0, '2026-03-30');
+assert.deepEqual(j, {}, 'rien à juger');
+noterJustesse(j, 2, 3, '2026-03-30');
+assert.deepEqual(j['2026-03-30'], { s: 0, m: {}, ok: 2, n: 3 });
+noter(j, 'ode', 10, '2026-03-30');
+noterJustesse(j, 0, 100, '2026-02-28');
+assert.equal(justesse(j, 30, jour(2026, 3, 30)), 66, '31e jour exclu, arrondi vers le bas');
+assert.equal(justesse(j, 31, jour(2026, 3, 30)), 1);
+
+const local = { journal: { a: { s: 10, m: { x: 10 }, ok: 9, n: 10 }, b: { s: 5 } } };
+const distant = { journal: { a: { s: 20, m: { x: 5 }, f: 1, ok: 15, n: 20 }, b: { s: 1 }, c: { s: 0, m: {}, f: 1 } } };
+const une = fusionner(local, distant);
+assert.deepEqual(une.journal.a, { s: 20, m: { x: 10 }, f: 1, ok: 15, n: 20 });
+assert.deepEqual(Object.keys(une.journal.b), ['s', 'm'], 'pas de clé undefined');
+assert.deepEqual(fusionner(distant, local).journal.a, une.journal.a);
+assert.deepEqual(fusionner(une, distant), une, 'idempotente');
+assert.deepEqual(fusionner(une, une), une);
+assert.equal(fusionner({ journal: { a: { s: 600, m: { x: 600 } } } }, { journal: { a: { s: 600, m: { y: 600 } } } }).journal.a.s, 1200, 'deux appareils, deux morceaux : rien ne se perd');
+// Deux appareils : la fiche la plus avancée gagne, sans effacer le meilleur de l'autre.
+const A = { morceaux: { ode: { pct: 40, dore: [1, 0, 0.5], records: { a: { points: 5, etoiles: { 0: 2 }, notes: { 0: 80 } } }, recital: { note: 60, reussi: false, essais: 2 } } } };
+const B = { morceaux: { ode: { pct: 10, dore: [0, 1, 0], records: { a: { points: 9, etoiles: { 0: 1 }, notes: { 0: 60 } }, b: { points: 3, etoiles: { 100: 3 }, notes: { 100: 100 } } }, recital: { note: 95, reussi: true, date: '2026-12-01', essais: 1 } }, seul: { pct: 1 } } };
+const ab = fusionner(A, B), ode = ab.morceaux.ode;
+assert.deepEqual([ode.dore, ode.records.a.points, ode.records.a.etoiles, ode.records.b.notes, ode.recital], [[1, 1, 0.5], 9, { 0: 2 }, { 100: 100 }, { note: 95, reussi: true, date: '2026-12-01', essais: 2 }]);
+assert.deepEqual(fusionner(B, A), ab, 'même résultat dans les deux sens');
+assert.deepEqual(fusionner(ab, B), ab, 'répétée, elle ne change rien');
+assert.deepEqual(ab.morceaux.seul, { pct: 1 });
+
+// Appareil partagé : les progrès d'un compte ne passent jamais dans l'autre.
+const p = { morceaux: { 'morceaux/ode': { pct: 40 }, 'perso.mid': { titre: 'Perso', dessin: 'd', pct: 50 } }, journal: { x: { s: 5, m: {} } }, compte: { email: 'Ana@x.fr' }, licence: { parCompte: true, avant: { cle: 'main' } } };
+assert.equal(changerProprietaire(p, 'Ana@x.fr'), false, 'premier compte : les progrès faits avant lui restent');
+fermerSession(p);
+assert.ok(!p.compte && p.licence.cle === 'main', 'la clé saisie à la main revient');
+assert.equal(changerProprietaire(p, 'ana@x.fr'), false);
+assert.equal(changerProprietaire(p, 'leo@x.fr'), true);
+assert.deepEqual([p.morceaux, p.journal], [{ 'perso.mid': { titre: 'Perso', dessin: 'd' } }, {}]);
+assert.equal(changerProprietaire(p, 'ANA@x.fr'), true);
+assert.deepEqual([p.morceaux['morceaux/ode'], p.morceaux['perso.mid'].pct, p.journal.x.s], [{ pct: 40 }, 50, 5], 'retrouvés au retour');
+console.log('journal : tout passe');

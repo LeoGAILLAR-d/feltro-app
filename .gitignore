@@ -1,0 +1,9 @@
+node_modules/
+dist/
+secret/
+partitions/
+progression.json*
+dist-essai-*/
+vendeur-essai-*.json
+avis-locaux.json*
+*.env

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feltro</title>
+<link rel="icon" href="marque/icone.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-ecran="bibliotheque">
+<div class="haut" inert>
+<header>
+  <span class="logo" role="img" aria-label="Feltro" data-brut><img src="marque/signe.svg" alt="">eltro</span>
+  <button id="retour" title="Revenir à la bibliothèque"><span aria-hidden="true">←</span><span class="cache">Bibliothèque</span></button>
+  <div class="morceau"><b id="titre"></b><span id="auteur"></span></div>
+  <div class="onglets" role="group" aria-label="Que veux-tu faire ?">
+    <button data-onglet="apprendre" aria-pressed="true" title="Un passage après l'autre, main par main">Apprendre<small>étape par étape</small></button>
+    <button data-onglet="jouer" aria-pressed="false" title="Tu choisis le mode, les mains, la vitesse et les mesures">Jouer<small>à ta façon</small></button>
+  </div>
+  <button id="ouvrir-journal"><span id="jour"></span><small id="jour-serie"></small></button>
+  <button id="midi"><span class="cache">Instrument :</span><span id="etat-midi">Recherche du piano…</span></button>
+  <button id="ouvrir-retours">Faire un retour</button>
+  <button id="mon-compte" aria-label="Se connecter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Se connecter</span></button>
+  <button id="reglages">Réglages</button>
+</header>
+<div class="commandes">
+  <div id="tableau"><p id="message" aria-hidden="true"></p>
+  <div id="avance"><b id="fil-titre"></b><i><u id="avance-barre"></u></i></div>
+  <div id="panneau-score" hidden><output id="points" aria-live="off">0</output><b id="multi">×1</b></div></div>
+  <div id="allure" role="group" aria-label="Vitesse" hidden><span class="mot">Vitesse</span><button data-pas="-2" aria-label="Plus lent">−</button><output id="allure-texte"></output><button data-pas="2" aria-label="Plus vite">+</button></div>
+  <button id="tuiles" class="hors-jeu" aria-pressed="false" title="Afficher les tuiles" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="tuile-G" x="3" y="8" width="5" height="12" rx="1.6"/><rect class="tuile-D" x="9.5" y="3" width="5" height="8" rx="1.6"/><rect class="tuile-D" x="16" y="9" width="5" height="7" rx="1.6"/></svg><span>Tuiles</span></button>
+  <button id="battement" aria-pressed="false" title="Activer le métronome" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8l3.4 18H5.2z"/><g class="aiguille"><path d="M12 16.5 17.6 6"/><circle cx="16" cy="9" r="1.7"/></g></svg><span>Métronome</span></button>
+  <button id="options"><span id="options-texte">Options</span></button>
+  <button id="jouer" class="principal" disabled><span id="jouer-texte">Jouer</span> <kbd>Espace</kbd><kbd id="touche-do" hidden>Do</kbd></button>
+  <div id="tempo-ecoute" class="choix" role="group" aria-label="Vitesse de l'écoute" hidden><button data-ecoute="50" aria-pressed="false">Lent</button><button data-ecoute="75" aria-pressed="false">Modéré</button><button data-ecoute="100" aria-pressed="true">Normal</button></div>
+</div>
+<div id="decompte" aria-hidden="true" hidden><b></b></div>
+</div>
+
+<section id="bibliotheque">
+  <p id="maj" role="status" hidden><span>Une nouvelle version de Feltro est prête.</span><button id="maj-ok">Mettre à jour</button></p>
+  <div id="une">
+    <div id="une-affiche"><h1 id="une-titre"></h1><div id="une-portee"></div><p id="une-meta"></p></div>
+    <div id="une-cote">
+      <p id="une-suite"></p>
+      <p id="une-pct" hidden><i id="une-part" class="part"></i><b></b></p>
+      <button id="continuer" class="principal"></button><button id="une-autre" hidden></button>
+    </div>
+  </div>
+  <div class="recherche" role="search"><input id="chercher" type="search" placeholder="Titre ou compositeur" aria-label="Chercher un titre ou un compositeur" autocomplete="off"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5"/></svg><span id="trouves" role="status"></span></div>
+  <h2 id="offerts-titre">Morceaux de Feltro</h2>
+  <div id="a-debloquer" hidden><p id="a-debloquer-dit"></p><button id="debloquer"></button></div>
+  <div id="offerts">
+    <section class="rayon n1" data-niveau-rayon="1"><h3><button class="plier" data-niveau="1" aria-expanded="true" aria-controls="rayon-1"><span>Débutant</span> <span class="compte"></span><svg class="fleche" width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 6 6 6-6"/></svg></button></h3><ul id="rayon-1" class="etagere" data-rayon="1"></ul></section>
+    <section class="rayon n2" data-niveau-rayon="2"><h3><button class="plier" data-niveau="2" aria-expanded="true" aria-controls="rayon-2"><span>Facile</span> <span class="compte"></span><svg class="fleche" width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 6 6 6-6"/></svg></button></h3><ul id="rayon-2" class="etagere" data-rayon="2"></ul></section>
+    <section class="rayon n3" data-niveau-rayon="3"><h3><button class="plier" data-niveau="3" aria-expanded="true" aria-controls="rayon-3"><span>Moyen</span> <span class="compte"></span><svg class="fleche" width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 6 6 6-6"/></svg></button></h3><ul id="rayon-3" class="etagere" data-rayon="3"></ul></section>
+    <section class="rayon n4" data-niveau-rayon="4"><h3><button class="plier" data-niveau="4" aria-expanded="true" aria-controls="rayon-4"><span>Difficile</span> <span class="compte"></span><svg class="fleche" width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 6 6 6-6"/></svg></button></h3><ul id="rayon-4" class="etagere" data-rayon="4"></ul></section>
+  </div>
+  <section id="miennes" class="rayon n0" data-niveau-rayon="0">
+    <div class="entre"><h2><button class="plier" data-niveau="0" aria-expanded="true" aria-controls="liste"><span>Mes partitions</span> <span class="compte"></span><svg class="fleche" width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 6 6 6-6"/></svg></button></h2><button id="essai" class="lien"></button><button id="gerer" class="lien" hidden></button></div>
+    <ul id="liste" class="etagere"></ul>
+    <button id="voir-toutes" hidden></button>
+  </section>
+  <p id="aucun" hidden>Aucun titre ne correspond.</p>
+  <input id="fichier" type="file" accept=".mid,.midi,.mxl,.musicxml,.xml,.pdf" hidden>
+</section>
+
+<section id="profil">
+  <h1 id="profil-titre" tabindex="-1">Mon profil</h1>
+  <div class="deux">
+    <div id="profil-serie">
+      <p id="p-serie"><b></b> <span></span></p>
+      <ol id="p-semaine" aria-label="Ta semaine"></ol>
+      <p id="p-record"></p>
+    </div>
+    <div id="profil-jour">
+      <p><span>Aujourd'hui</span><b id="p-jour"></b></p>
+      <i id="p-part" class="part"></i>
+      <label class="ligne"><span>Objectif par jour</span><select id="objectif"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
+      <button id="p-continuer" class="principal"></button>
+    </div>
+  </div>
+  <div id="p-chiffres" class="chiffres"></div>
+  <section>
+    <h2>Morceaux maîtrisés <small id="p-nombre"></small></h2>
+    <p id="p-aucun" class="discret">Réussis un récital à 90 % : le morceau s'affiche ici.</p>
+    <ul id="p-maitrises" class="etagere"></ul>
+  </section>
+  <section>
+    <h2>En cours</h2>
+    <ul id="p-encours" class="etagere"></ul>
+  </section>
+  <div class="deux" id="p-travail">
+    <figure id="graphique">
+      <figcaption><span>Minutes de piano par jour, sur 14 jours</span><span id="objectif-texte">objectif</span></figcaption>
+      <div class="trace"><div id="objectif-ligne"></div><ol id="barres"></ol></div>
+      <p id="bulle" class="discret" role="status"></p>
+    </figure>
+    <section>
+      <h2>Morceaux les plus travaillés</h2>
+      <ol id="j-morceaux"></ol>
+    </section>
+  </div>
+  <div id="p-compte" class="groupe"><div class="ligne"><span><span id="p-compte-nom"></span><small id="p-compte-etat"></small></span><button id="p-compte-gerer"></button></div></div>
+</section>
+
+<main>
+  <div class="scene">
+    <div id="defile" tabindex="-1">
+      <div id="partition">
+        <div id="calque"></div>
+        <div id="pages"></div>
+        <div id="curseur" hidden></div>
+      </div>
+    </div>
+    <canvas id="cascade" hidden></canvas>
+    <div id="bandeau">
+    <div class="bandeau-tete"><h2 id="bandeau-titre"></h2><button id="passage" class="pour-jouer" title="Revenir au morceau entier" hidden></button></div>
+    <div id="facons" role="group" aria-label="Ta façon de jouer">
+      <button data-mode="ecoute" aria-pressed="false">Écoute</button>
+      <button data-mode="attente" aria-pressed="true">Attends-moi</button>
+      <button data-mode="live" aria-pressed="false">Suis-moi</button>
+      <button data-mode="tempo" aria-pressed="false">Au tempo</button>
+      <button data-onglet="recital" aria-pressed="false" title="Le morceau entier au tempo, sans aide, avec une note sur 100"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.300 13.400 6.800 22l5.200-2.900 5.200 2.900-1.500-8.600z"/><circle cx="12" cy="8.800" r="6.800"/></svg>Récital</button>
+    </div>
+    </div>
+    <section id="chemin" aria-label="Ton chemin">
+      <div id="chemin-affiche"><div class="chemin-tete"><h2 id="chemin-titre"></h2><span id="total-etoiles"></span><span id="reprise" hidden></span></div>
+      <div id="sections"></div>
+      <div id="chemin-portee" aria-hidden="true"></div></div>
+      <ol id="etapes"></ol>
+    </section>
+    <p id="legende" hidden><span>Trait rouge : à retravailler</span><button id="pires" class="lien">Travailler le passage le plus faible</button></p>
+    <div id="fin-ecoute" aria-hidden="true" hidden><p>À toi de jouer</p><i></i></div>
+    <p id="invite" hidden></p>
+    <div id="carte" hidden>
+      <div id="carte-score" aria-hidden="true">
+        <div class="etoiles"><i><svg viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg><svg class="plein" viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg></i><i><svg viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg><svg class="plein" viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg></i><i><svg viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg><svg class="plein" viewBox="0 0 48 46"><path d="M24 4.5l5.9 12.3 13.6 1.8-9.9 9.4 2.4 13.5L24 34.9l-12 6.6 2.4-13.5-9.9-9.4 13.6-1.8z"/></svg></i></div>
+        <p><output id="carte-note" aria-live="off"></output><span data-brut>%</span></p>
+      </div>
+      <p class="carte-mots"><b id="carte-texte"></b><span id="carte-evolution"></span><span id="carte-record"></span></p>
+      <div class="rang" id="carte-suite"><button id="carte-travail">Travailler ce passage</button><button id="carte-encore">Recommencer</button></div>
+    </div>
+  </div>
+</main>
+
+<div id="clavier" role="group" aria-label="Clavier du piano"></div>
+
+<div id="accueil" hidden>
+  <div class="affiche"><img src="marque/signe.svg" alt=""><p class="logo" role="img" aria-label="Feltro" data-brut><img src="marque/signe.svg" alt="">eltro</p><p>Apprends tes morceaux au piano.</p></div>
+  <div class="profils">
+    <div class="pas"><span class="cache">Étape 1 sur 3</span><i class="sur"></i><i></i><i></i></div>
+    <h1 tabindex="-1">Comment veux-tu jouer ?</h1>
+    <button data-profil="apprendre"><b>J'apprends le piano</b><span>Étape par étape. Les tuiles te montrent les touches, la partition t'attend.</span></button>
+    <button data-profil="jouer"><b>Je joue déjà</b><span>Pose ta partition et joue. Elle te suit partout.</span></button>
+  </div>
+  <div class="profils" id="choix-lecture" hidden>
+    <div class="pas"><button class="lien retour-pas">Retour</button><span class="cache">Étape 2 sur 3</span><i class="sur"></i><i class="sur"></i><i></i></div>
+    <h1 tabindex="-1">Sais-tu lire les notes ?</h1>
+    <button data-lecture="oui"><b>Oui, même lentement</b><span>Tu verras la partition.</span></button>
+    <button data-lecture="non"><b>Pas encore</b><span>Des tuiles tombent sur les touches à jouer. Rien à déchiffrer.</span></button>
+  </div>
+  <div class="profils" id="choix-instrument" hidden>
+    <div class="pas"><button class="lien retour-pas">Retour</button><span class="cache">Étape 3 sur 3</span><i class="sur"></i><i class="sur"></i><i class="sur"></i></div>
+    <h1 tabindex="-1">Quel est ton instrument ?</h1>
+    <div class="instruments">
+      <button data-source="midi"><b>Piano numérique</b><span>Branché en USB. C'est le plus précis.</span></button>
+      <button data-source="micro"><b>Piano acoustique</b><span>Feltro t'écoute au micro, sans compter les fausses notes.</span></button>
+      <button data-source="touches"><b>Pas de piano ici</b><span class="sans-piano">Joue avec les touches de l'ordinateur, ou sur l'écran.</span></button>
+    </div>
+    <p class="note-tactile">Pour brancher un câble USB, préfère un ordinateur.</p>
+  </div>
+</div>
+
+<div id="resultat" role="dialog" aria-modal="true" aria-labelledby="resultat-titre" aria-describedby="resultat-dit" hidden>
+  <canvas id="resultat-image" aria-hidden="true"></canvas>
+  <div class="resultat-texte">
+    <p id="resultat-morceau"></p>
+    <h1 id="resultat-titre" tabindex="-1"></h1>
+    <p id="resultat-dit" class="cache"></p>
+    <p class="grand-nombre"><output id="resultat-note" aria-live="off"></output><span data-brut>%</span></p>
+    <div id="resultat-detail" class="chiffres"></div>
+    <p id="resultat-conseil"></p>
+    <div class="rang"><button id="resultat-travail" class="principal">Travailler ce passage</button><button id="resultat-encore">Rejouer</button><button id="resultat-retour">Bibliothèque</button></div>
+  </div>
+</div>
+
+<dialog id="convertir" aria-labelledby="convertir-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="convertir-titre">Je n'arrive pas à lire ce PDF</h2><button>Fermer</button></form>
+  <p>C'est sans doute une page scannée ou une photo. Feltro lit les PDF exportés par un logiciel, comme MuseScore ou LilyPond. Pour celui-ci, il faut un fichier MusicXML ou MIDI.</p>
+  <ol>
+    <li><b>Le plus rapide : le trouver déjà prêt</b><span>Cherche le titre sur l'un de ces sites gratuits.</span><span class="liens"><a href="https://www.mutopiaproject.org/" target="_blank" rel="noopener" data-brut>Mutopia</a> <a href="https://openscore.cc/" target="_blank" rel="noopener" data-brut>OpenScore</a></span></li>
+    <li><b>Sinon, convertir ton PDF</b><span>Audiveris est gratuit, sur ordinateur. Ouvre ton PDF dedans, puis exporte en MusicXML. Relis le résultat, il reste souvent des erreurs.</span><span class="liens"><a href="https://audiveris.github.io/audiveris/" target="_blank" rel="noopener" data-brut>Audiveris</a></span></li>
+    <li><b>Puis l'ajouter ici</b><span>Il apparaît dans « Mes partitions », prêt à jouer.</span></li>
+  </ol>
+  <button id="convertir-importer" class="principal">Choisir le fichier converti</button>
+</dialog>
+
+<dialog id="ajout" aria-labelledby="ajout-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="ajout-titre">Ajouter une partition</h2><button>Fermer</button></form>
+  <p>Prends un fichier PDF, MusicXML ou MIDI. Tu peux aussi le glisser dans la fenêtre. Il reste sur ton appareil.</p>
+  <button id="importer" class="principal">Choisir un fichier</button>
+  <details><summary>Quel fichier choisir ?</summary>
+    <p>MusicXML (.mxl, .musicxml, .xml) donne la vraie partition. MIDI (.mid) donne une partition reconstituée.</p>
+    <p>Fichier MuseScore (.mscz) : ouvre-le dans MuseScore Studio, gratuit, puis Fichier, Exporter, MusicXML.</p>
+    <p>PDF : Feltro lit ceux qui viennent d'un logiciel de partition. Une page scannée ou une photo doit d'abord être convertie avec Audiveris, gratuit.</p>
+  </details>
+</dialog>
+
+<dialog id="instrument" aria-labelledby="instrument-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="instrument-titre">Mon instrument</h2><button>Fermer</button></form>
+  <div class="liste">
+      <button data-source="midi"><b>Piano numérique</b><span>Branché en USB. C'est le plus précis.</span></button>
+      <button data-source="micro"><b>Piano acoustique</b><span>Feltro t'écoute au micro, sans compter les fausses notes.</span></button>
+      <button data-source="touches"><b>Pas de piano ici</b><span class="sans-piano">Joue avec les touches de l'ordinateur, ou sur l'écran.</span></button>
+    </div>
+  <div id="ecoute" hidden><span>Niveau du micro</span><i><u id="niveau"></u></i></div>
+  <div id="test-micro" hidden><button id="tester-micro">Tester le micro sur des accords</button><p id="test-consigne" role="status"></p></div>
+  <p id="aide-source" class="discret"></p>
+  <div id="essai-midi">
+    <p id="dernier-midi" role="status">Joue une note pour tester.</p>
+    <label class="ligne"><span>Petit clavier, moins de 61 touches</span><input type="checkbox" id="petit"></label>
+    <p class="discret">Si la partition demande un do trop grave ou trop aigu pour ton clavier, joue un autre do : il compte.</p>
+    <details><summary>Mon clavier n'apparaît pas</summary>
+      <ol><li>Éteins-le, change de prise USB, directement sur l'ordinateur, puis rallume-le.</li><li>Ferme les autres logiciels de musique : sous Windows, un seul à la fois peut utiliser le clavier.</li><li>Autorise le MIDI, à gauche de l'adresse du navigateur.</li><li>Prends un câble USB qui transmet les données, pas un simple câble de recharge.</li><li>Prise ronde à 5 broches : il te faut un adaptateur MIDI vers USB, branché sur la sortie MIDI OUT du piano.</li><li>En Bluetooth, passe plutôt par le câble.</li></ol>
+    </details>
+  </div>
+</dialog>
+
+<dialog id="coupure" aria-labelledby="coupure-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="coupure-titre"></h2><button>Fermer</button></form>
+  <p id="coupure-texte" role="status"></p>
+  <button id="coupure-suite" class="principal"></button>
+  <button id="coupure-changer" class="lien">Changer d'instrument</button>
+</dialog>
+
+<dialog id="doublon" aria-labelledby="doublon-titre" autofocus tabindex="-1"><div class="tete"><h2 id="doublon-titre">Feltro est déjà ouvert</h2></div><p>Une autre fenêtre utilise tes données. Continue dans l'autre fenêtre, ou reprends ici : elle se mettra en pause.</p><button id="prendre" class="principal">Utiliser cette fenêtre</button></dialog>
+
+<dialog id="espace" aria-labelledby="espace-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="espace-titre">Connexion ou inscription</h2><button>Fermer</button></form>
+  <div id="compte-dehors">
+    <p>Retrouve tes progrès sur tous tes appareils.</p>
+    <form id="compte-email"><div class="rang"><input id="compte-adresse" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="150" aria-label="Ton e-mail" placeholder="Ton e-mail"><button class="principal">Recevoir un code</button></div></form>
+    <form id="compte-code" hidden><p id="compte-envoye" class="discret"></p><div class="rang"><input id="compte-chiffres" inputmode="numeric" autocomplete="one-time-code" aria-label="Code à 6 chiffres" placeholder="Code à 6 chiffres"><button class="principal">Valider</button></div><button type="button" id="compte-autre" class="lien">Changer d'adresse</button></form>
+  </div>
+  <div id="compte-dedans" hidden><p><b id="compte-nom"></b><br><small id="compte-etat"></small></p><div class="rang"><button id="compte-sortir">Me déconnecter</button><button id="compte-effacer" class="lien">Supprimer mon compte</button></div></div>
+  <p id="compte-message" role="alert"></p>
+</dialog>
+
+<dialog id="licence" aria-labelledby="licence-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="licence-titre">Feltro complet</h2><button>Fermer</button></form>
+  <p id="licence-etat"></p>
+  <p id="licence-prix"></p>
+  <div id="licence-achat">
+    <ul class="avantages"><li>Tes propres partitions, sans limite</li><li>Toute la bibliothèque de Feltro</li><li>Satisfait ou remboursé pendant 14 jours</li></ul>
+    <a id="acheter" class="principal" target="_blank" rel="noopener"></a>
+    <p id="vente-fermee" class="discret">La vente n'est pas encore ouverte.</p>
+    <form method="dialog" id="gratuit"><button class="principal">Continuer en version gratuite</button></form>
+  </div>
+  <details id="deja"><summary>J'ai déjà acheté</summary>
+    <form id="activation"><div class="rang"><input id="cle" aria-label="E-mail d'achat ou clé" autocomplete="email" spellcheck="false" placeholder="E-mail d'achat ou clé"><button>Continuer</button></div><p id="licence-message" role="alert"></p></form>
+  </details>
+  <p id="renoncer" class="discret" hidden><a target="_blank" rel="noopener">Renoncer au contrat ici</a></p>
+</dialog>
+
+<dialog id="pistes" aria-labelledby="pistes-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="pistes-titre">Qui joue quoi ?</h2><button>Fermer</button></form>
+  <div id="pistes-liste"></div>
+  <button id="pistes-ok" class="principal">Appliquer</button>
+</dialog>
+
+<dialog id="panneau-options" aria-labelledby="panneau-options-titre" class="cote" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="panneau-options-titre">Options</h2><button>Fermer</button></form>
+  <div class="groupe pour-jouer">
+    <div class="ligne"><span>Mains</span><span class="choix" role="group" aria-label="Mains"><button data-mains="G" aria-pressed="false">Gauche</button><button data-mains="DG" aria-pressed="true">Les deux</button><button data-mains="D" aria-pressed="false">Droite</button></span></div>
+    <label class="ligne vitesse"><span>Vitesse<small id="vitesse-texte"></small></span><input id="vitesse" type="range" min="20" max="120" step="1" value="70"></label>
+    <div class="ligne"><span>Transposer<small id="transpo-texte"></small></span><span class="choix" role="group" aria-label="Transposer"><button data-transpo="-1" aria-label="Un demi-ton plus bas">−</button><button data-transpo="0">Original</button><button data-transpo="1" aria-label="Un demi-ton plus haut">+</button></span></div>
+  </div>
+  <div class="groupe">
+    <div class="ligne"><span>Affichage</span><span class="choix" role="group" aria-label="Affichage"><button data-vue="partition" aria-pressed="true">Partition</button><button data-vue="double" aria-pressed="false">Les deux</button><button data-vue="cascade" aria-pressed="false">Tuiles</button></span></div>
+    <label class="ligne"><span>Taille de la partition</span><input id="zoom" type="range" min="25" max="80" step="5" value="55"></label>
+    <label class="ligne"><span>Noms des notes</span><input id="noms" type="checkbox" checked></label>
+    <label class="ligne"><span>Doigtés sur les tuiles</span><input id="doigts-tuiles" type="checkbox"></label>
+    <label class="ligne"><span>Métronome</span><input id="metronome" type="checkbox" checked></label>
+  </div>
+  <div class="groupe">
+    <div class="ligne"><span>Instrument<small id="instrument-resume"></small></span><button id="changer-instrument">Changer</button></div>
+    <div class="ligne" id="ligne-retouche"><span>Modifier la partition<small>Corrige une note, une durée ou une mesure.</small></span><button id="retoucher">Modifier</button></div>
+  </div>
+  <button id="reecouter" hidden>Réécouter mon passage</button>
+  <details><summary>Plus d'options</summary>
+    <div class="groupe">
+      <div class="ligne pour-jouer"><span>Mesures<small>Ou glisse sur la partition.</small></span><span class="rang"><input id="m0" type="number" aria-label="Première mesure"><span>à</span><input id="m1" type="number" aria-label="Dernière mesure"><button id="tout">Tout</button></span></div>
+      <label class="ligne pour-jouer"><span>Répéter le passage choisi</span><input id="boucle" type="checkbox" checked></label>
+      <label class="ligne pour-apprendre"><span>Longueur des passages</span><select id="taille"><option value="2">2 mesures</option><option value="4" selected>4 mesures</option><option value="8">8 mesures</option></select></label>
+      <label class="ligne"><span>Accompagnement<small>L'ordinateur joue ton autre main.</small></span><input id="accompagnement" type="checkbox" checked></label>
+      <div class="ligne"><span>Mains et pistes<small>Choisis qui joue quoi.</small></span><button id="mains-pistes">Choisir</button></div>
+      <div class="ligne pour-jouer"><span>Cacher le clavier<small>Touche F</small></span><input id="grand" type="checkbox" aria-label="Cacher le clavier"></div>
+    </div>
+    <button id="reglages-tous">Tous les réglages</button>
+  </details>
+</dialog>
+
+<dialog id="panneau-reglages" aria-labelledby="panneau-reglages-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="panneau-reglages-titre">Réglages</h2><button>Fermer</button></form>
+  <div class="groupe">
+    <label class="ligne"><span data-brut>Langue / Language</span><select id="langue"><option value="fr" data-brut>Français</option><option value="en" data-brut>English</option></select></label>
+    <label class="ligne"><span>Profil</span><select id="choix-profil"><option value="apprendre">J'apprends le piano</option><option value="jouer">Je joue déjà</option></select></label>
+  </div>
+  <h3>Son</h3>
+  <div class="groupe">
+    <label class="ligne"><span>Son du piano<small id="timbre-note"></small></span><select id="timbre"><option value="reel">Piano de concert</option><option value="chaud">Piano chaud</option><option value="feutre">Piano feutré</option><option value="piano">Piano clair</option><option value="ancien">Piano droit ancien</option><option value="nappe">Piano et nappe</option><option value="electrique">Piano électrique</option><option value="wurli">Wurlitzer</option><option value="boite">Boîte à musique</option></select></label>
+    <label class="ligne"><span>Volume</span><input id="volume" type="range" min="0" max="100" value="80"></label>
+    <label class="ligne"><span>Volume du métronome</span><input id="volume-metronome" type="range" min="20" max="150" step="10" value="100"></label>
+    <label class="ligne"><span>Entendre mes notes<small>Coupe-le si ton piano a déjà du son.</small></span><input id="son-direct" type="checkbox" checked></label>
+    <label class="ligne"><span>Sons de l'application</span><input id="carillon" type="checkbox" checked></label>
+    <label class="ligne"><span>Sortie du son</span><select id="sortie"></select></label>
+  </div>
+  <h3>En jouant</h3>
+  <div class="groupe">
+    <label class="ligne"><span>Score et effets</span><input id="effets-actifs" type="checkbox" checked></label>
+    <label class="ligne"><span>Accélérer quand je réussis<small>Un peu plus vite à chaque passage réussi en boucle.</small></span><input id="accelerer" type="checkbox" checked></label>
+  </div>
+  <h3>Mon compte</h3>
+  <div class="groupe">
+    <div class="ligne"><span>Licence<small id="licence-resume"></small></span><button id="voir-licence">Voir</button></div>
+    <div class="ligne"><span>Mes données</span><span class="rang"><button id="exporter">Sauvegarder</button><button id="restaurer">Restaurer</button></span></div>
+  </div>
+  <input id="fichier-donnees" type="file" accept=".json,application/json" hidden>
+  <details><summary>Réglage avancé</summary>
+    <div class="groupe">
+      <label class="ligne"><span>Décalage du son <output id="latence-texte"></output><small id="latence-aide">Si tes bonnes notes sont comptées en avance ou en retard.</small></span><input id="latence" type="range" min="-150" max="150" step="5" value="0"></label>
+      <button id="caler" disabled>Régler d'après mon dernier passage</button>
+    </div>
+  </details>
+  <details><summary>Licences et crédits</summary>
+    <p>Sons : Salamander Grand Piano V3, Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, extrait converti en MP3.</p>
+    <p>Gravure musicale : <a href="https://www.verovio.org" target="_blank" rel="noopener">Verovio</a> 6.5, RISM Digital Center, LGPL-3.0, non modifié et remplaçable. Lecture MIDI : @tonejs/midi, MIT.</p>
+    <p>Morceaux offerts : œuvres du domaine public et une création, gravées pour Feltro.</p>
+    <p>Polices : Bodoni Moda, Instrument Sans, Leipzig, Bravura et Tinos, SIL Open Font License 1.1.</p>
+    <p><a href="LICENCES-TIERCES.txt" target="_blank" rel="noopener">Textes complets des licences</a></p>
+  </details>
+  <div class="ligne pied"><span data-brut><span id="version"></span></span><a id="aide" target="_blank" rel="noopener" hidden>Aide</a><button id="signaler">Faire un retour</button></div>
+</dialog>
+
+<dialog id="retours" aria-labelledby="retours-titre" autofocus tabindex="-1">
+  <form method="dialog" class="tete"><h2 id="retours-titre">Un problème, une idée ?</h2><button>Fermer</button></form>
+  <p>Ton message arrive directement à la personne qui développe Feltro.</p>
+  <form id="retour-envoi" class="retour-envoi" novalidate>
+    <div class="choix genres" role="group" aria-label="Type de message">
+      <button type="button" data-genre="probleme" aria-pressed="true">Un problème</button>
+      <button type="button" data-genre="idee" aria-pressed="false">Une idée</button>
+      <button type="button" data-genre="autre" aria-pressed="false">Autre chose</button>
+    </div>
+    <label>Ton message<textarea id="retour-texte" rows="6" maxlength="4000" placeholder="Ce que tu faisais, et ce qui s'est passé."></textarea></label>
+    <label>Ton e-mail (facultatif), pour une réponse<input id="retour-email" type="email" autocomplete="email" maxlength="200"></label>
+    <input id="retour-piege" name="site" tabindex="-1" autocomplete="off" aria-hidden="true" class="piege">
+    <button id="retour-envoyer" class="principal">Envoyer</button>
+    <p id="retour-etat" role="status"></p>
+    <small>Joints au message : version, navigateur, taille d'écran, instrument et titre du morceau ouvert. Jamais tes partitions ni ton jeu.</small>
+  </form>
+</dialog>
+
+<div id="annonce" popover="manual" hidden></div>
+<div id="lecteur" class="cache" role="status"></div>
+<canvas id="effets" aria-hidden="true"></canvas>
+
+<script defer src="vendor/midi/Midi.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
