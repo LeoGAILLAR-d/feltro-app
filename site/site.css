@@ -168,8 +168,13 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
 .accueil .mots { position: absolute; z-index: 1; inset: clamp(92px, 7.6vw, 150px) 24px auto; text-align: center; }
 .accueil .mots p { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.45; max-width: 34em; margin: 16px auto 24px; color: #3d3436; text-wrap: balance; }
 .accueil .mots small { display: block; margin-top: 12px; font-size: 15px; color: #4c4244; }
-.accueil .film .mots { position: static; padding: 110px 24px 40px; }
-.accueil .film video { width: min(1240px, 100% - 32px); margin: auto; border-radius: 14px; background: var(--laque); }
+.accueil .photo { position: relative; }
+/* Écran de l'ordinateur dans piano.webp : 745 à 1654 sur 2400 px, 719 à 1288 sur 2040 px. */
+.accueil #film video { position: absolute; left: 31%; top: 35.2%; width: 38%; height: 28%; background: var(--laque); opacity: 0; transition: opacity .4s; }
+.accueil #film.vu video { opacity: 1; }
+.accueil #film p { position: absolute; left: 71%; top: 63.4%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; transform: translateY(-100%); }
+.accueil #film button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--ivoire); color: var(--laque); font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 2px 10px #17131433; cursor: pointer; }
+.accueil #film button:hover { background: #fff; }
 .accueil section { padding: 0 24px; max-width: 1288px; margin: 120px auto 0; }
 .accueil .tete { max-width: 680px; margin: 0 auto 48px; text-align: center; }
 .accueil .tete p { margin-top: 16px; font-size: 19px; color: var(--doux); text-wrap: balance; }
@@ -263,6 +268,7 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
 .accueil footer a { color: inherit; }
 .accueil footer .logo { color: var(--laque); }
 @media (min-width: 1100px) { .accueil .avis ul:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1001px) and (max-width: 1200px) { .accueil .mots small { display: none; } }
 @media (max-width: 1000px) {
   .accueil .haut a:not(.logo, .bouton) { padding: 11px 9px; }
   .accueil .cartes :is(article, .grand) { grid-column: 1 / -1; min-height: 0; gap: 36px; }
@@ -288,8 +294,7 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
   .accueil .haut .in { padding-block: 14px; }
   .accueil .haut .menu { display: none; }
   .accueil .entree { background: #f3ece1; }
-  .accueil .mots, .accueil .film .mots { position: static; padding: 96px 20px 0; }
-  .accueil .film .mots { padding-bottom: 28px; }
+  .accueil .mots { position: static; padding: 96px 20px 0; }
   .accueil .mots h1 { font-size: 46px; }
   .accueil .mots p { font-size: 18px; margin: 16px auto 24px; }
   .accueil .mots small { display: block; margin-top: 14px; }
