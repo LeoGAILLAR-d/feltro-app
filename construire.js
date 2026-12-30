@@ -91,7 +91,12 @@ fs.writeFileSync(page, pour('web'));
 const liste = ['./', ...fichiers.filter((f) => f !== 'index.html').map((f) => f.split('/').map(encodeURIComponent).join('/'))];
 fs.writeFileSync(path.join(APP, 'sw.js'), `const CACHE = 'feltro-${version.replace(/[ ()]/g, '')}';
 const LISTE = ${JSON.stringify(liste)};
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(LISTE.map((u) => new Request(u, { cache: 'no-cache' })))).then(async () => { if (await perimee()) self.skipWaiting(); })));
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  // En plein envoi, l'appli garderait une page d'une autre version : on abandonne, le navigateur réessaiera.
+  if (!(await (await fetch('./', { cache: 'no-cache' })).text()).includes('${JS}/app.js')) throw new Error('version mélangée');
+  await (await caches.open(CACHE)).addAll(LISTE.map((u) => new Request(u, { cache: 'no-cache' })));
+  if (await perimee()) self.skipWaiting();
+})()));
 // Une appli gardée d'avant l'ouverture de la vente refuserait l'achat : elle cède sa place sans attendre l'accord du joueur.
 async function perimee() {
   if (!${ouvert}) return false;
