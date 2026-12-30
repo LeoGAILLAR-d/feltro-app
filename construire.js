@@ -40,12 +40,16 @@ fs.writeFileSync(path.join(APP, 'js', 'boutique.js'), `export const BOUTIQUE = $
   comptes, connexions,
 })};\n`);
 
-const fichiers = tous(APP);
+let fichiers = tous(APP);
 const empreinte = createHash('sha256');
 for (const f of fichiers) empreinte.update(f).update(fs.readFileSync(path.join(APP, f)));
 const version = `${numero} (${empreinte.digest('hex').slice(0, 7)})`;
+// Un dossier par version : jamais un fichier neuf avec un ancien, quel que soit le cache traversé.
+const JS = `js-${version.slice(-8, -1)}`;
+fs.renameSync(path.join(APP, 'js'), path.join(APP, JS));
+fichiers = fichiers.map((f) => f.replace(/^js\//, `${JS}/`));
 const page = path.join(APP, 'index.html');
-const source = fs.readFileSync(page, 'utf8');
+const source = fs.readFileSync(page, 'utf8').replace('src="js/app.js"', `src="${JS}/app.js"`).replace('href="style.css"', `href="style.css?v=${JS.slice(3)}"`);
 const pour = (mode) => source.replace('<title>', `<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">\n<meta name="version" content="${version}" data-mode="${mode}">\n${mode === 'web' ? '<link rel="manifest" href="manifest.webmanifest">\n<meta name="robots" content="noindex">\n' : ''}<title>`);
 
 function zip(entrees) {

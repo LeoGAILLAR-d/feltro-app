@@ -29,6 +29,7 @@ document.addEventListener('click', (e) => {
   clicAvant = b;
 }, true);
 
+document.documentElement.dataset.pret = '';
 const $ = (id) => document.getElementById(id);
 const son = new Son();
 const moteur = new Moteur(son);
