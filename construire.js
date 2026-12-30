@@ -85,10 +85,19 @@ fs.writeFileSync(page, pour('web'));
 const liste = ['./', ...fichiers.filter((f) => f !== 'index.html').map((f) => f.split('/').map(encodeURIComponent).join('/'))];
 fs.writeFileSync(path.join(APP, 'sw.js'), `const CACHE = 'feltro-${version.replace(/[ ()]/g, '')}';
 const LISTE = ${JSON.stringify(liste)};
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(LISTE.map((u) => new Request(u, { cache: 'no-cache' }))))));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(LISTE.map((u) => new Request(u, { cache: 'no-cache' })))).then(async () => { if (await perimee()) self.skipWaiting(); })));
+// Une appli gardée d'avant l'ouverture de la vente refuserait l'achat : elle cède sa place sans attendre l'accord du joueur.
+async function perimee() {
+  if (!${ouvert}) return false;
+  for (const c of await caches.keys()) if (c.startsWith('feltro-') && c !== CACHE && /"lien":""/.test(await (await (await caches.open(c)).match('js/boutique.js'))?.text())) return true;
+  return false;
+}
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  const relancer = await perimee();
   for (const c of await caches.keys()) if (c.startsWith('feltro-') && c !== CACHE) await caches.delete(c);
   await self.clients.claim();
+  // « ?maj » force un vrai chargement : avec un « # », la même adresse ne ferait que défiler.
+  if (relancer) for (const f of await self.clients.matchAll({ type: 'window' })) { const u = new URL(f.url); if (u.hash) u.search = 'maj'; f.navigate(u.href).catch(() => {}); }
 })()));
 self.addEventListener('message', (e) => { if (e.data === 'prendre') self.skipWaiting(); });
 self.addEventListener('fetch', (e) => {

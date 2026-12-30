@@ -2595,12 +2595,13 @@ function relancer(texte) {
   await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 100); });
   chargerLourd();
   if (memoire) annoncer("Ton navigateur bloque l'enregistrement : tes progrès seront perdus quand tu fermeras Feltro.", 'erreur', 15000);
+  // L'achat, la connexion et l'activation n'attendent pas la gravure, longue à charger sur un petit débit.
+  await cleDuLien();
   await gravure.catch(() => {});
   const demande = new URLSearchParams(location.search).get('ouvrir');
   if (demande || vise) history.replaceState(null, '', location.pathname);
   if (demande && (await stockage.lister()).includes(demande)) await ouvrir(demande);
   else if (vise) await ouvrir(`morceaux/${vise.fichier}`);
-  await cleDuLien();
   licenceDepuisCompte();
   if (perdue) annoncer("Ta licence n'est plus active. Tes morceaux restent là.", 'erreur', 9000);
   window.launchQueue?.setConsumer(async ({ files }) => { if (files[0]) importer(await files[0].getFile()); });
