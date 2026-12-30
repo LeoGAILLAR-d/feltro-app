@@ -1,15 +1,11 @@
-// Film de l'accueil, dans l'écran de l'ordinateur. Téléphone : l'image reste, rien n'est téléchargé.
+// Film de l'accueil : un clic le lance avec le son. Sans ce script, les commandes du navigateur suffisent.
 (() => {
-  const film = document.getElementById('film'), video = film.querySelector('video'), [lecture, son] = film.querySelectorAll('button');
-  const large = matchMedia('(min-width: 701px)'), dire = (b, i) => { b.textContent = b.dataset[i ? 'b' : 'a']; };
-  const jouer = () => { video.src ||= video.dataset.src; video.play().catch(() => {}); };
-  video.onplay = () => { film.classList.add('vu'); dire(lecture, 1); };
-  video.onpause = () => dire(lecture, 0);
-  video.onvolumechange = () => dire(son, !video.muted);
-  lecture.onclick = () => (video.paused ? jouer() : video.pause());
-  // Le son repart du début : la musique commence au piano seul.
-  son.onclick = () => { video.muted = !video.muted; if (!video.muted) { video.currentTime = 0; jouer(); } };
-  const ouvrir = () => { film.hidden = !large.matches; if (film.hidden) video.pause(); else if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) jouer(); };
-  large.onchange = ouvrir;
-  ouvrir();
+  const film = document.getElementById('film'), video = film.querySelector('video'), bouton = film.querySelector('button');
+  const voir = () => { film.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); video.muted = false; video.volume = 1; video.controls = true; bouton.hidden = true; video.play().catch(() => {}); video.focus({ preventScroll: true }); };
+  video.controls = false;
+  bouton.hidden = false;
+  bouton.onclick = voir;
+  document.getElementById('voir-film').onclick = (e) => { e.preventDefault(); voir(); };
+  // À la fin, l'affiche et le grand bouton reviennent.
+  video.onended = () => { document.fullscreenElement && document.exitFullscreen(); video.controls = false; video.load(); bouton.hidden = false; };
 })();

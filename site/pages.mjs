@@ -17,7 +17,7 @@ const T = {
   fr: {
     app: 'Ouvrir Feltro', aide: 'Aide', prix: 'Prix', autre: 'English', pied: ['Mentions légales', 'Conditions de vente', 'Confidentialité'], morceaux: 'Morceaux',
     titre: "Feltro : travailler sa partition au piano", description: "La partition suit le piano, attend la bonne note et montre les mesures à retravailler. Gratuit à essayer, sans compte, puis un paiement unique.", guides: 'Guides', retrait: 'Renoncer au contrat ici',
-    h1: 'Apprenez vos morceaux au piano', chapeau: 'Feltro vous écoute jouer, vous montre les notes et vous aide à corriger vos erreurs.', essayer: 'Essayer gratuitement', sans: 'Sur ordinateur, sans compte ni installation', film: ['Feltro en vidéo', 'Lire', 'Pause', 'Activer le son', 'Couper le son'],
+    h1: 'Apprenez vos morceaux au piano', chapeau: 'Feltro vous écoute jouer, vous montre les notes et vous aide à corriger vos erreurs.', essayer: 'Essayer gratuitement', sans: 'Sur ordinateur, sans compte ni installation', film: ['Feltro en vidéo', 'Voir la vidéo', 'Lire avec le son', '47 secondes'],
     logiciel: 'Le logiciel', etapes: ['Écouter', 'Main droite', 'Main gauche', 'Deux mains', 'Au ralenti', 'Au tempo'],
     cartes: {
       attendre: ['Prenez le temps de trouver la note', 'Feltro montre la touche à jouer et attend. Si vous vous trompez, il vous dit quelle note vous avez jouée.'],
@@ -40,7 +40,7 @@ const T = {
   en: {
     app: 'Open Feltro', aide: 'Help', prix: 'Price', autre: 'Français', pied: ['Legal notice', 'Terms of sale', 'Privacy'], morceaux: 'Pieces',
     titre: 'Feltro: practise your own sheet music on piano', description: 'Your score follows your piano, waits for the right note and shows which bars need work. Free to try, no account, then one single payment.', guides: 'Guides', retrait: 'Withdraw from contract here',
-    h1: 'Learn the pieces you love on piano', chapeau: 'Feltro listens as you play, shows you the notes and helps you correct your mistakes.', essayer: 'Try it free', sans: 'On a computer, with no account and nothing to install', film: ['Feltro on video', 'Play', 'Pause', 'Turn sound on', 'Turn sound off'],
+    h1: 'Learn the pieces you love on piano', chapeau: 'Feltro listens as you play, shows you the notes and helps you correct your mistakes.', essayer: 'Try it free', sans: 'On a computer, with no account and nothing to install', film: ['Feltro on video', 'Watch the video', 'Play with sound', '47 seconds'],
     logiciel: 'The software', etapes: ['Listen', 'Right hand', 'Left hand', 'Both hands', 'Slowly', 'In tempo'],
     cartes: {
       attendre: ['Take your time to find the note', 'Feltro shows you the key to play, then waits. If you slip, it tells you which note you played.'],
@@ -62,7 +62,7 @@ const T = {
   },
 };
 
-// Film joué dans l'écran de l'ordinateur, en haut de l'accueil (site/film.js).
+// Film de l'accueil, sous la photo (site/film.js).
 const FILM = { fr: 'accueil-fr.mp4', en: 'accueil-en.mp4' };
 const MUR = ['frere-jacques', 'menuet-en-sol', 'lettre-a-elise', 'clair-de-lune-debussy', 'greensleeves', 'gymnopedie-1', 'nocturne-op9-2', 'lac-des-cygnes', 'the-entertainer', 'amazing-grace', 'prelude-en-do', 'habanera-carmen'];
 const PORTEE = `<g stroke="#f6f1ea" stroke-width="1.6" opacity=".6"><path d="M0 45h520M0 70h520M0 95h520M0 120h520M0 145h520"/></g><g fill="#f6f1ea"><path d="M34 169h52v2H34z"/>${[[60, 170], [160, 157.5], [260, 145], [360, 132.5], [460, 120]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="10.5" transform="rotate(-20 ${x} ${y})"/><path d="M${x + 11.6} ${y - 82}h2.6v80h-2.6z"/>`).join('')}</g>`;
@@ -243,7 +243,8 @@ ${espacer(corps(lien, t), l)}
     const img = (nom, w, h, alt, plus = ' loading="lazy"') => `<img src="${base}images/accueil/${l}/${nom}.webp" width="${w}" height="${h}" alt="${esc(alt)}"${plus}>`, haut = (nom, w, h) => `<source media="(max-width: 700px)" srcset="${base}images/accueil/${l}/${nom}.webp" width="${w}" height="${h}">`;
     const essayer = `<a class="bouton" href="${base}app/">${t.essayer}</a>`, tete = ([h, p]) => `<div class="tete"><h2>${h}</h2><p>${p}</p></div>`, carte = (k) => `<div><h2>${t.cartes[k][0]}</h2><p>${t.cartes[k][1]}</p></div>`, puces = (x) => `<ul>${x.map((p) => `<li>${p}</li>`).join('')}</ul>`;
     const titre = (f) => { const m = OFFERTS.find((x) => x.fichier === `${f}.musicxml`); return l === 'en' ? m.en || m.titre : m.titre; };
-    return `<div class="entree"><div class="mots"><h1>${t.h1}</h1><p>${t.chapeau}</p>${essayer}<small>${t.sans}</small></div><div class="photo"><picture>${haut('piano-m', 1080, 1400)}${img('piano', 2400, 2040, t.alt.piano, ' fetchpriority="high"')}</picture><div id="film" hidden><video muted loop playsinline preload="none" aria-label="${t.film[0]}" data-src="${base}video/${FILM[l]}"></video><p><button data-a="${t.film[1]}" data-b="${t.film[2]}">${t.film[1]}</button><button data-a="${t.film[3]}" data-b="${t.film[4]}">${t.film[3]}</button></p></div></div></div>
+    return `<div class="entree"><div class="mots"><h1>${t.h1}</h1><p>${t.chapeau}</p><div class="actions">${essayer}<a class="voir" id="voir-film" href="#film">${t.film[1]}</a></div><small>${t.sans}</small></div><div class="photo"><picture>${haut('piano-m', 1080, 1400)}${img('piano', 2400, 2040, t.alt.piano, ' fetchpriority="high"')}</picture></div></div>
+<section class="video"><div class="tete"><h2>${t.film[0]}</h2></div><div id="film"><video controls playsinline preload="none" width="1280" height="720" poster="${base}images/accueil/${l}/film.webp" src="${base}video/${FILM[l]}" aria-label="${t.film[0]}"></video><button hidden><i aria-hidden="true"></i><span>${t.film[2]}<small>${t.film[3]}</small></span></button></div></section>
 <section class="cartes" aria-label="${t.logiciel}"><article class="noir grand">${carte('attendre')}<figure>${img('tuiles', 1400, 924, t.alt.tuiles)}</figure></article>
 <article class="rouge">${carte('mains')}<ol>${t.etapes.map((x) => `<li>${x}</li>`).join('')}</ol></article>
 <article class="jaune">${carte('entier')}${img('ode-a-la-joie', 800, 514, t.alt.affiche, ' class="affiche" loading="lazy"')}</article>
