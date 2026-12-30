@@ -18,7 +18,7 @@ const T = {
     app: 'Ouvrir Feltro', aide: 'Aide', prix: 'Prix', autre: 'English', pied: ['Mentions légales', 'Conditions de vente', 'Confidentialité'], morceaux: 'Morceaux',
     titre: "Feltro : travailler sa partition au piano", description: "La partition suit le piano, attend la bonne note et montre les mesures à retravailler. Gratuit à essayer, sans compte, puis un paiement unique.", guides: 'Guides', retrait: 'Renoncer au contrat ici',
     h1: 'Apprenez vos morceaux au piano', chapeau: 'Feltro vous écoute jouer, vous montre les notes et vous aide à corriger vos erreurs.', essayer: 'Essayer gratuitement', sans: 'Sur ordinateur, sans compte ni installation', film: 'Feltro en vidéo',
-    logiciel: 'Le logiciel', bulle: 'Do au lieu de Ré', etapes: ['Écouter', 'Main droite', 'Main gauche', 'Deux mains', 'Au ralenti', 'Au tempo'],
+    logiciel: 'Le logiciel', etapes: ['Écouter', 'Main droite', 'Main gauche', 'Deux mains', 'Au ralenti', 'Au tempo'],
     cartes: {
       attendre: ['Prenez le temps de trouver la note', 'Feltro montre la touche à jouer et attend. Si vous vous trompez, il vous dit quelle note vous avez jouée.'],
       mains: ["Apprenez une main après l'autre", 'Le morceau est découpé en petits passages. Vous avancez étape par étape.'],
@@ -41,7 +41,7 @@ const T = {
     app: 'Open Feltro', aide: 'Help', prix: 'Price', autre: 'Français', pied: ['Legal notice', 'Terms of sale', 'Privacy'], morceaux: 'Pieces',
     titre: 'Feltro: practise your own sheet music on piano', description: 'Your score follows your piano, waits for the right note and shows which bars need work. Free to try, no account, then one single payment.', guides: 'Guides', retrait: 'Withdraw from contract here',
     h1: 'Learn the pieces you love on piano', chapeau: 'Feltro listens as you play, shows you the notes and helps you correct your mistakes.', essayer: 'Try it free', sans: 'On a computer, with no account and nothing to install', film: 'Feltro on video',
-    logiciel: 'The software', bulle: 'C instead of D', etapes: ['Listen', 'Right hand', 'Left hand', 'Both hands', 'Slowly', 'In tempo'],
+    logiciel: 'The software', etapes: ['Listen', 'Right hand', 'Left hand', 'Both hands', 'Slowly', 'In tempo'],
     cartes: {
       attendre: ['Take your time to find the note', 'Feltro shows you the key to play, then waits. If you slip, it tells you which note you played.'],
       mains: ['Learn one hand, then the other', 'Each piece is split into short passages. You move forward one step at a time.'],
@@ -244,7 +244,7 @@ ${espacer(corps(lien, t), l)}
     const essayer = `<a class="bouton" href="${base}app/">${t.essayer}</a>`, tete = ([h, p]) => `<div class="tete"><h2>${h}</h2><p>${p}</p></div>`, carte = (k) => `<div><h2>${t.cartes[k][0]}</h2><p>${t.cartes[k][1]}</p></div>`, puces = (x) => `<ul>${x.map((p) => `<li>${p}</li>`).join('')}</ul>`;
     const titre = (f) => { const m = OFFERTS.find((x) => x.fichier === `${f}.musicxml`); return l === 'en' ? m.en || m.titre : m.titre; };
     return `<div class="entree${FILM[l] ? ' film' : ''}"><div class="mots"><h1>${t.h1}</h1><p>${t.chapeau}</p>${essayer}<small>${t.sans}</small></div>${FILM[l] ? `<video controls preload="metadata" playsinline width="1920" height="1080" aria-label="${t.film}" poster="${base}images/accueil/${l}/piano.webp" src="${base}video/${FILM[l]}"></video>` : `<picture>${haut('piano-m', 1080, 1400)}${img('piano', 2400, 2040, t.alt.piano, ' fetchpriority="high"')}</picture>`}</div>
-<section class="cartes" aria-label="${t.logiciel}"><article class="noir grand">${carte('attendre')}<figure>${img('tuiles', 1400, 924, t.alt.tuiles)}<span class="bulle">${t.bulle}</span></figure></article>
+<section class="cartes" aria-label="${t.logiciel}"><article class="noir grand">${carte('attendre')}<figure>${img('tuiles', 1400, 924, t.alt.tuiles)}</figure></article>
 <article class="rouge">${carte('mains')}<ol>${t.etapes.map((x) => `<li>${x}</li>`).join('')}</ol></article>
 <article class="jaune">${carte('entier')}${img('ode-a-la-joie', 800, 514, t.alt.affiche, ' class="affiche" loading="lazy"')}</article>
 <article class="sable grand">${carte('suivre')}<figure>${img('partition', 1800, 824, t.alt.partition)}</figure></article></section>

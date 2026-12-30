@@ -184,7 +184,6 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
 .accueil .noir figure { position: relative; margin: auto -40px -40px; }
 .accueil .noir img { width: 100%; }
 .accueil .noir figure::before { content: ""; position: absolute; inset: 0 0 auto; height: 110px; background: linear-gradient(var(--laque), #17131400); }
-.accueil .bulle { position: absolute; right: 40px; top: 26px; padding: 11px 20px; border-radius: 10px; background: #fff; color: var(--feutre); font-weight: 600; font-size: 19px; box-shadow: 0 12px 34px #0009; }
 .accueil .rouge { background: var(--feutre); color: #fff; }
 .accueil .rouge p { color: #fbe3e6; }
 .accueil .rouge ol { margin: auto 0 0; display: grid; gap: 9px; }
@@ -299,7 +298,6 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
   .accueil .cartes { margin-top: 16px; gap: 14px; }
   .accueil .cartes article { padding: 28px 24px; gap: 28px; }
   .accueil .noir figure { margin: 0 -24px -28px; }
-  .accueil .bulle { right: 20px; top: 14px; font-size: 17px; }
   .accueil .sable figure { margin: 0 -24px -28px; }
   .accueil .sable img { height: 250px; }
   .accueil .tete { margin-bottom: 32px; text-align: left; }
