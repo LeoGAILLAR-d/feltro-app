@@ -191,7 +191,7 @@ export function fabriquer({ vendeur: v, ouvert, retirable, lancement, montant, v
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(titre)}</title>
 <meta name="description" content="${esc(description)}">
-<meta name="theme-color" content="#a81c38">
+<meta name="darkreader-lock"><meta name="theme-color" content="#a81c38">
 ${site && cle ? `<link rel="canonical" href="${url(l)}">
 ${deux ? `<link rel="alternate" hreflang="fr" href="${url('fr')}">
 <link rel="alternate" hreflang="en" href="${url('en')}">

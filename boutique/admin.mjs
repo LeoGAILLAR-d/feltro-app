@@ -191,6 +191,7 @@ export default function administration({ CONFIG, MOTS, esc, page, courrier, stri
 @font-face{font-family:"Instrument Sans";src:url(/app/polices/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700;font-display:swap}
 *{box-sizing:border-box;min-width:0;margin:0;padding:0}
 [hidden]{display:none!important}
+:root{color-scheme:only light}
 body{background:#f6f1ea;color:#171314;font:17px/1.5 "Instrument Sans","Segoe UI",system-ui,sans-serif}
 header{background:#a81c38;color:#f6f1ea}
 .in{width:min(1200px,100% - 32px);margin-inline:auto}
@@ -356,7 +357,7 @@ charger();
 
   function document_(code, corps, script = '', sortie = '') {
     const jeton = hexa(crypto.getRandomValues(new Uint8Array(16)));
-    return new Response(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Administration · Feltro</title><link rel="icon" href="/app/marque/icone.svg" type="image/svg+xml"><style nonce="${jeton}">${STYLE}</style></head><body><header><div class="in"><a class="logo" href="/admin/" aria-label="Feltro"><img src="/app/marque/signe.svg" alt="">eltro</a>${sortie}</div></header><main><div class="in">${corps}</div></main>${script && `<script nonce="${jeton}">${script}</script>`}</body></html>`, {
+    return new Response(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="darkreader-lock"><meta name="robots" content="noindex, nofollow"><title>Administration · Feltro</title><link rel="icon" href="/app/marque/icone.svg" type="image/svg+xml"><style nonce="${jeton}">${STYLE}</style></head><body><header><div class="in"><a class="logo" href="/admin/" aria-label="Feltro"><img src="/app/marque/signe.svg" alt="">eltro</a>${sortie}</div></header><main><div class="in">${corps}</div></main>${script && `<script nonce="${jeton}">${script}</script>`}</body></html>`, {
       status: code, headers: entetes('text/html; charset=utf-8', { 'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${jeton}'; style-src 'nonce-${jeton}'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` }),
     });
   }
