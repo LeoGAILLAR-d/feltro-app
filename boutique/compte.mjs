@@ -6,6 +6,12 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     fr: { sujet: (c) => `Votre code Feltro : ${c}`, lignes: (c) => ['Votre code de connexion Feltro :', c, `Il est valable ${MINUTES} minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`] },
     en: { sujet: (c) => `Your Feltro code: ${c}`, lignes: (c) => ['Your Feltro sign-in code:', c, `It is valid for ${MINUTES} minutes. If you did not request it, please ignore this email.`] },
   };
+  // Identifiants publics dans connexions.json ; sans identifiant, le service est refusé.
+  const CHEZ = {
+    google: { iss: 'https://accounts.google.com', cles: 'https://www.googleapis.com/oauth2/v3/certs' },
+    microsoft: { iss: 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0', cles: 'https://login.microsoftonline.com/consumers/discovery/v2.0/keys' },
+  };
+  const trousseaux = new Map();
   const rep = (code, corps) => json(code, corps, PARTAGE);
   const prive = (h) => h.slice(2);
   // Requête Neon en HTTP, comme le pilote @neondatabase/serverless : un Worker n'a pas besoin de connexion permanente.
@@ -59,8 +65,63 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (!essai) return rep(403, { erreur: 'expire' });
     if (!(await memeSecret(essai.sceau, await sceau(env, `code|${h}|${code}`)))) return rep(403, { erreur: Number(essai.essais) >= ESSAIS ? 'expire' : 'faux' });
     if (!(await sql(env, 'delete from feltro.codes where id = $1 and sceau = $2 returning id', id, essai.sceau)).length) return rep(403, { erreur: 'expire' });
-    const nouveau = (await sql(env, 'insert into feltro.comptes (id, email, cree) values ($1, $2, $3) on conflict (id) do nothing returning id', id, email.toLowerCase(), Date.now())).length > 0;
-    return rep(200, { jeton: await jeton(env, h), nouveau, ...(await sienne(env, email, d.activation, 'activer', decrire(requete))) });
+    const reponse = await ouvrir(env, email, d, requete);
+    const p = d.preuve ? await lirePreuve(d).catch(() => null) : null;
+    // Rangé avec les codes, fin en l'an 9999 pour échapper à leur ménage : le compte Google ou Microsoft dont l'adresse vient d'être prouvée par le code.
+    if (p?.email === email.toLowerCase()) await sql(env, 'insert into feltro.codes (id, sceau, fin) values ($1, $2, $3) on conflict (id) do update set sceau = excluded.sceau', await lienDe(env, p), id, 253402300799000);
+    return reponse;
+  }
+  async function ouvrir(env, email, d, requete) {
+    const h = await admin.rangEmail(email);
+    const nouveau = (await sql(env, 'insert into feltro.comptes (id, email, cree) values ($1, $2, $3) on conflict (id) do nothing returning id', prive(h), email.toLowerCase(), Date.now())).length > 0;
+    return rep(200, { email: email.toLowerCase(), jeton: await jeton(env, h), nouveau, ...(await sienne(env, email, d.activation, 'activer', decrire(requete))) });
+  }
+
+  const domaine = (email) => email.split('@')[1];
+  const octetsDe = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const lireJson = (s) => JSON.parse(new TextDecoder().decode(octetsDe(s)));
+  async function clePublique(adresse, kid) {
+    let t = trousseaux.get(adresse);
+    if (!t || Date.now() - t.lu > 3600000 || !t.cles.some((c) => c.kid === kid)) {
+      const r = await fetch(adresse);
+      if (!r.ok) throw new Error(`clés publiques ${r.status}`);
+      trousseaux.set(adresse, t = { lu: Date.now(), cles: (await r.json()).keys });
+    }
+    const c = t.cles.find((x) => x.kid === kid && x.kty === 'RSA');
+    return c && crypto.subtle.importKey('jwk', { kty: 'RSA', n: c.n, e: c.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  }
+  // Preuve d'identité (id_token) signée par Google ou Microsoft. « cle » reste dans le navigateur qui a fait la demande : une preuve volée seule ne sert à rien.
+  async function lirePreuve(d) {
+    const [a, b, c, trop] = String(d.preuve ?? '').split('.');
+    if (!c || trop !== undefined || !/^[0-9a-f]{64}$/.test(d.cle ?? '')) return null;
+    let tete, dit, signature;
+    try { tete = lireJson(a); dit = lireJson(b); signature = octetsDe(c); } catch { return null; }
+    const par = Object.keys(CHEZ).find((k) => CHEZ[k].iss === dit?.iss), t = Date.now() / 1000;
+    if (!par || !CONFIG.connexions?.[par] || dit.aud !== CONFIG.connexions[par] || tete?.alg !== 'RS256' || !dit.sub) return null;
+    if (!(dit.exp > t) || !(dit.iat > t - 1800) || dit.iat > t + 300) return null;
+    if (dit.nonce !== hexa(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(d.cle)))) return null;
+    const cle = await clePublique(CHEZ[par].cles, tete.kid);
+    if (!cle || !(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', cle, signature, new TextEncoder().encode(`${a}.${b}`)))) return null;
+    const email = admin.adresse(dit.email).toLowerCase();
+    // Google ne garantit que les adresses qu'il héberge : Gmail et Workspace (hd). Les autres passent par un code la première fois.
+    return { par, sub: String(dit.sub), email, sure: par === 'google' && dit.email_verified === true && (domaine(email) === 'gmail.com' || !!dit.hd) };
+  }
+  const lienDe = async (env, p) => `lien:${await sceau(env, `lien|${p.par}|${p.sub}`)}`;
+  // Gmail ignore les points et la fin après « + » : un compte ouvert avec une autre écriture de la même boîte est retrouvé.
+  async function memeBoite(env, email) {
+    if (domaine(email) !== 'gmail.com') return email;
+    const boite = email.split('@')[0].split('+')[0].replaceAll('.', '');
+    const [c] = await sql(env, "select email from feltro.comptes where email = $1 or (split_part(email, '@', 2) in ('gmail.com', 'googlemail.com') and replace(split_part(split_part(email, '@', 1), '+', 1), '.', '') = $2) order by (email = $1) desc, cree limit 1", email, boite);
+    return c?.email ?? email;
+  }
+  async function externe(env, d, requete) {
+    if (!limiter('compte-externe', reseau(requete), 20)) return rep(429, { erreur: 'trop' });
+    const p = await lirePreuve(d);
+    if (!p) return rep(403, { erreur: 'preuve' });
+    const [lie] = await sql(env, 'select c.email from feltro.codes l join feltro.comptes c on c.id = l.sceau where l.id = $1', await lienDe(env, p));
+    if (lie) return ouvrir(env, lie.email, d, requete);
+    if (p.sure) return ouvrir(env, await memeBoite(env, p.email), d, requete);
+    return p.email ? rep(200, { confirmer: p.email }) : rep(400, { erreur: 'sansadresse' });
   }
 
   async function sienne(env, email, activation, action, quoi) {
@@ -124,7 +185,7 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
   async function supprimer(env, d) {
     const h = await lireJeton(env, d.jeton);
     if (!h) return rep(401, { erreur: 'session' });
-    await sql(env, 'delete from feltro.codes where id = $1', prive(h));
+    await sql(env, 'delete from feltro.codes where id = $1 or sceau = $1', prive(h));
     await sql(env, 'delete from feltro.comptes where id = $1', prive(h));
     return rep(200, { ok: true });
   }
@@ -136,6 +197,7 @@ export default function comptes({ CONFIG, json, PARTAGE, poster, enHtml, hmac, h
     if (!plat(d, 'progres')) return rep(400, { erreur: 'illisible' });
     if (action === 'code') return demanderCode(env, d, requete);
     if (action === 'entrer') return entrer(env, d, requete);
+    if (action === 'externe') return externe(env, d, requete);
     if (action === 'progres') return progres(env, d);
     if (action === 'licence') return licence(env, d, requete);
     if (action === 'acheter') return acheter(env, d);

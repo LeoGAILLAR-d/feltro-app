@@ -241,6 +241,11 @@
   <form method="dialog" class="tete"><h2 id="espace-titre">Connexion ou inscription</h2><button>Fermer</button></form>
   <div id="compte-dehors">
     <p id="compte-raison"></p>
+    <div id="compte-chez" hidden>
+      <button type="button" data-chez="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continuer avec Google</button>
+      <button type="button" data-chez="microsoft"><svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#F25022" d="M0 0h10v10H0z"/><path fill="#7FBA00" d="M11 0h10v10H11z"/><path fill="#00A4EF" d="M0 11h10v10H0z"/><path fill="#FFB900" d="M11 11h10v10H11z"/></svg>Continuer avec Microsoft</button>
+      <p class="discret">Ou avec un code reçu par e-mail</p>
+    </div>
     <form id="compte-email"><div class="rang"><input id="compte-adresse" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="150" aria-label="Ton e-mail" placeholder="Ton e-mail"><button class="principal">Recevoir un code</button></div></form>
     <form id="compte-code" hidden><p id="compte-envoye" class="discret"></p><div class="rang"><input id="compte-chiffres" inputmode="numeric" autocomplete="one-time-code" aria-label="Code à 6 chiffres" placeholder="Code à 6 chiffres"><button class="principal">Valider</button></div><button type="button" id="compte-autre" class="lien">Changer d'adresse</button></form>
   </div>

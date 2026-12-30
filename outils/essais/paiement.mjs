@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { baseEssai, URL_BASE } from './base.mjs';
 
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), S = fs.mkdtempSync(path.join(os.tmpdir(), 'feltro-'));
-const CONFIG = { ouvert: true, prix: { prevente: 29, normal: 39, enPrevente: true, finLancement: '2099-12-31' }, site: 'https://feltro.test', contact: 'aide@feltro.test', retours: 'retours@feltro.test', version: '1.0.0 (abc1234)', expediteur: 'Feltro <cle@feltro.test>', vendeur: { nom: 'Test <b>Nom</b>', adresse: '1 rue Test', siret: '000', telephone: '0600000000', tva: 'TVA non applicable' }, tvaEn: 'VAT not applicable' };
+const CONFIG = { connexions: { google: 'id-google', microsoft: 'id-microsoft' }, ouvert: true, prix: { prevente: 29, normal: 39, enPrevente: true, finLancement: '2099-12-31' }, site: 'https://feltro.test', contact: 'aide@feltro.test', retours: 'retours@feltro.test', version: '1.0.0 (abc1234)', expediteur: 'Feltro <cle@feltro.test>', vendeur: { nom: 'Test <b>Nom</b>', adresse: '1 rue Test', siret: '000', telephone: '0600000000', tva: 'TVA non applicable' }, tvaEn: 'VAT not applicable' };
+const cleDeChez = generateKeyPairSync('rsa', { modulusLength: 2048 }), autreCle = generateKeyPairSync('rsa', { modulusLength: 2048 });
 let version = 0;
 fs.copyFileSync(path.join(R, 'boutique', 'admin.mjs'), path.join(S, 'admin.mjs'));
 fs.copyFileSync(path.join(R, 'boutique', 'compte.mjs'), path.join(S, 'compte.mjs'));
@@ -21,6 +22,7 @@ const base = await baseEssai();
 globalThis.fetch = async (u, o = {}) => {
   const url = new URL(u);
   if (url.host === 'api.eu-central-1.aws.neon.tech' && url.pathname === '/sql' && o.headers['Neon-Connection-String'] === URL_BASE) return base.repondre(o);
+  if (url.href === 'https://www.googleapis.com/oauth2/v3/certs' || url.href === 'https://login.microsoftonline.com/consumers/discovery/v2.0/keys') return rep(200, { keys: [{ ...cleDeChez.publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
   if (url.host === 'api.resend.com') { if (lenteur) await new Promise((f) => setTimeout(f, lenteur)); const cle = o.headers['Idempotency-Key'], suit = cle.startsWith('suivi-'), code = suit ? resendSuivi : resend; if (code === 200) (suit ? suivis : mails).push([cle, JSON.parse(o.body)]); return rep(code, { name: motif }); }
   if (url.host === 'api.cloudflare.com') { demandes.push(JSON.parse(o.body)); return stats === 200 ? rep(200, { data: { viewer: { zones: [{ r: o.body.includes('/de/') ? [{ count: 12, dimensions: { clientRequestPath: '/de/tiktok' } }, { count: 4, dimensions: { clientRequestPath: '/de/youtube' } }] : [o.body.includes('sw.js') ? { count: 7 } : { count: 90, sum: { visits: 41 } }] }] } } }) : rep(200, { errors: [{ message: 'interdit' }] }); }
   appels++;
@@ -400,7 +402,7 @@ const depuis = async (ua, origin, cle) => (await (await r(W, 'POST', '/api/licen
 const premiere = await depuis(FF, ORIGINE, cleAchat), seconde = await depuis(EDGE, 'http://localhost:5400', cleAchat);
 tab = await tableau();
 const anaVue = tab.lignes.find((y) => y.origine === 'Achat');
-ok('historique : système, navigateur et appli, sans version ni numéro d\'appareil', anaVue.liste.map((d) => d.quoi).sort().join('|') === 'Windows, Edge, appli Feltro|Windows, Firefox' && ![premiere, seconde].some((k) => JSON.stringify(tab).includes(k)) && !JSON.stringify([...CLES.m]).includes('140'));
+ok('historique : système, navigateur et appli, sans version ni numéro d\'appareil', anaVue.liste.map((d) => d.quoi).sort().join('|') === 'Windows, Edge, appli Feltro|Windows, Firefox' && ![premiere, seconde].some((k) => JSON.stringify(tab).includes(k)) && !JSON.stringify([...CLES.m]).includes('140.0'));
 ok('achat : appareils libérés, historique gardé', (await agir('liberer', { id: idAchat.slice(3) }))[1].ligne.liste.filter((d) => d.etat === 'Libéré' && d.quoi).length === 2 && (await tableau()).lignes.find((y) => y.origine === 'Achat').appareils === 0);
 ok('statistiques : montant, comptes sans progression, paiements ouverts', anaVue.montant === 2900 && anaVue.rendu === 0 && tab.comptes.total === tab.comptes.liste.length && tab.comptes.total > 0 && !JSON.stringify(tab.comptes).includes('progres') && tab.caisse.payes >= 1 && tab.caisse.commences >= tab.caisse.payes && tab.visites === null && tab.retours === null);
 await envoyer(avis, { e: adm }); await envoyer({ ...avis, genre: 'constructor', texte: 'Un autre message' }, { e: adm });
@@ -514,6 +516,58 @@ ok('compte : un code envoyé deux fois en même temps n\'ouvre qu\'une session',
 await api('code', { email: 'mia@exemple.test' });
 await base.pg.query('update feltro.codes set fin = $1', [Date.now() - 1]);
 ok('compte : code périmé refusé', (await api('entrer', { email: 'mia@exemple.test', code: codeRecu() }))[1].erreur === 'expire');
+
+// Google et Microsoft : preuves signées par une clé d'essai.
+const B64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+const GMAIL = 'gmail.com', GOOGLE = 'https://accounts.google.com', MICROSOFT = 'https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0';
+const prouver = (dit, { cle = cleDeChez, tete = {} } = {}) => {
+  const secret = randomBytes(32).toString('hex'), t = Math.floor(Date.now() / 1000), corps = `${B64({ alg: 'RS256', kid: 'k1', ...tete })}.${B64({ iss: GOOGLE, aud: 'id-google', iat: t, exp: t + 3600, email_verified: true, nonce: createHash('sha256').update(secret).digest('hex'), ...dit })}`;
+  return { preuve: `${corps}.${sign('sha256', Buffer.from(corps), cle.privateKey).toString('base64url')}`, cle: secret };
+};
+const parCode = async (email, plus = {}) => { mails = []; await api('code', { email }); return api('entrer', { email, code: codeRecu(), ...plus }); };
+const nombre = async () => Number((await base.pg.query('select count(*) n from feltro.comptes')).rows[0].n);
+const [, avantG] = await parCode(`ada.essai@${GMAIL}`);
+await api('progres', { jeton: avantG.jeton, progres: { morceaux: { g: { etoiles: { gagnees: 1 } } } } });
+const avantN = await nombre(), [g1, gg] = await api('externe', prouver({ sub: 'g1', email: `ada.essai@${GMAIL}` })), [, gp] = await api('externe', prouver({ sub: 'g1', email: `adaessai@${GMAIL}` }));
+ok('Google : même adresse Gmail, même compte et mêmes progrès, sans doublon', g1 === 200 && gg.nouveau === false && gg.jeton.split('.')[0] === avantG.jeton.split('.')[0] && gp.jeton.split('.')[0] === avantG.jeton.split('.')[0] && (await nombre()) === avantN && (await api('progres', { jeton: gg.jeton }))[1].progres.morceaux.g.etoiles.gagnees === 1);
+const [, inscrit] = await api('externe', prouver({ sub: 'g2', email: `Neuf@${GMAIL}` }));
+ok('Google : nouveau compte Gmail créé sans code', inscrit.nouveau === true && inscrit.email === `neuf@${GMAIL}` && !!inscrit.jeton && !inscrit.licence);
+ok('Google : adresse Workspace acceptée', !!(await api('externe', prouver({ sub: 'g3', email: 'prof@ecole.test', hd: 'ecole.test' })))[1].jeton);
+const refuse = async (p) => { const [c, y] = await api('externe', p); return c === 403 && y.erreur === 'preuve' && !y.jeton; };
+const bonne = prouver({ sub: 'g1', email: `ada.essai@${GMAIL}` }), vieux = Math.floor(Date.now() / 1000) - 7200, [b1, , b3] = bonne.preuve.split('.');
+ok('preuve : signature, destinataire, émetteur, durée, navigateur contrôlés', (await Promise.all([
+  prouver({ sub: 'g1', email: `ada.essai@${GMAIL}` }, { cle: autreCle }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}`, aud: 'autre-site' }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}`, aud: 'id-microsoft' }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}`, iss: 'https://pirate.test' }),
+  prouver({ sub: 'g1', email: `ada.essai@${GMAIL}`, iat: vieux, exp: vieux + 3600 }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}`, iat: vieux }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}` }, { tete: { alg: 'none' } }), prouver({ sub: 'g1', email: `ada.essai@${GMAIL}` }, { tete: { kid: 'k2' } }), prouver({ email: `ada.essai@${GMAIL}` }),
+  { ...bonne, cle: randomBytes(32).toString('hex') }, { preuve: bonne.preuve }, { ...bonne, preuve: `${b1}.${B64({ iss: GOOGLE })}.${b3}` }, { ...bonne, preuve: `${b1}..` }, { ...bonne, preuve: `${b1}.${B64('null')}.${b3}` }, {},
+].map(refuse))).every(Boolean));
+const sansId = W;
+W = await charger({ ...CONFIG, connexions: {} });
+ok('sans identifiant réglé, Google et Microsoft sont refusés', await refuse(bonne));
+W = sansId;
+// Une adresse que le service ne garantit pas n'ouvre rien avant le code.
+await parCode('max@exemple.test');
+const nonSur = [prouver({ sub: 'g9', email: 'max@exemple.test' }), prouver({ sub: 'm9', iss: MICROSOFT, aud: 'id-microsoft', email: 'max@exemple.test', hd: 'exemple.test' }), prouver({ sub: 'm8', iss: MICROSOFT, aud: 'id-microsoft', email: `ada.essai@${GMAIL}` }), prouver({ sub: 'g8', email: `ada.essai@${GMAIL}`, email_verified: false })];
+ok('adresse non garantie : un code est exigé, aucun compte ouvert', (await Promise.all(nonSur.map((p) => api('externe', p)))).every(([c, y]) => c === 200 && y.confirmer && !y.jeton && !y.licence));
+ok('Microsoft sans adresse : renvoi vers le code', (await api('externe', prouver({ sub: 'm7', iss: MICROSOFT, aud: 'id-microsoft' })))[1].erreur === 'sansadresse');
+await parCode('voleur@exemple.test', nonSur[1]);
+ok('une preuve pour une autre adresse que le code n\'est jamais rattachée', !!(await api('externe', nonSur[1]))[1].confirmer);
+await api('entrer', { email: 'max@exemple.test', code: '12345x', ...nonSur[1] });
+ok('sans bon code, rien n\'est rattaché', !!(await api('externe', nonSur[1]))[1].confirmer);
+const [, lie] = await parCode('max@exemple.test', nonSur[1]), [, ensuite] = await api('externe', prouver({ sub: 'm9', iss: MICROSOFT, aud: 'id-microsoft', email: 'nouvelle@exemple.test' }));
+ok('après le code, Microsoft ouvre ce compte directement, même si l\'adresse change chez Microsoft', ensuite.email === 'max@exemple.test' && ensuite.jeton.split('.')[0] === lie.jeton.split('.')[0] && !!(await api('externe', nonSur[0]))[1].confirmer);
+Date.now = () => horloge() + 400 * 86400000;
+await api('code', { email: 'menage@exemple.test' });
+ok('le ménage des codes périmés garde le rattachement', (await api('externe', prouver({ sub: 'm9', iss: MICROSOFT, aud: 'id-microsoft', email: 'max@exemple.test' })))[1].email === 'max@exemple.test');
+Date.now = horloge;
+ok('le numéro Microsoft n\'est pas lisible dans la base', !JSON.stringify((await base.pg.query('select * from feltro.codes')).rows).includes('m9'));
+await api('supprimer', { jeton: ensuite.jeton });
+ok('compte supprimé : rattachement effacé', !!(await api('externe', nonSur[1]))[1].confirmer && !(await base.pg.query("select 1 from feltro.codes where id like 'lien:%'")).rows.length);
+// Premium : la licence de l'achat suit le compte, quelle que soit la façon de se connecter.
+Date.now = () => horloge() + 2 * 3600001;
+const [, premium] = await parCode('ana@exemple.test', prouver({ sub: 'g5', email: 'ana@exemple.test' })), [, premium2] = await api('externe', prouver({ sub: 'g5', email: 'ana@exemple.test' }));
+Date.now = horloge;
+ok('premium retrouvé par Google sur le compte acheteur', premium.licence?.cle === cleAchat && premium2.licence?.cle === cleAchat && premium2.nouveau === false);
+
 await agir('couper', { id: zoe.id });
 mails = [];
 await demander('eve@exemple.test', { plus: { site: 'robot' } });

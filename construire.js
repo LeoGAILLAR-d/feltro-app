@@ -7,6 +7,8 @@ const { execFileSync } = require('node:child_process');
 const D = path.resolve(__dirname, process.env.FELTRO_DIST || 'dist');
 const APP = path.join(D, 'site', 'app');
 const vendeur = JSON.parse(fs.readFileSync(path.resolve(__dirname, process.env.FELTRO_VENDEUR || 'vendeur.json'), 'utf8'));
+// Identifiants publics des connexions Google et Microsoft. Vide : bouton absent et service refusé.
+const connexions = Object.fromEntries(Object.entries(JSON.parse(process.env.FELTRO_CONNEXIONS || fs.readFileSync(path.join(__dirname, 'boutique', 'connexions.json'), 'utf8'))).filter(([, id]) => id));
 const { version: numero } = require('./package.json');
 const { prix } = vendeur, site = vendeur.site = vendeur.site.replace(/\/+$/, '');
 if (prix.finLancement && (!/^\d{4}-\d\d-\d\d$/.test(prix.finLancement) || Number.isNaN(Date.parse(prix.finLancement)))) throw new Error(`prix.finLancement doit s'écrire comme 2027-03-31, pas « ${prix.finLancement} ».`);
@@ -35,7 +37,7 @@ fs.writeFileSync(path.join(APP, 'js', 'boutique.js'), `export const BOUTIQUE = $
   prix: montant, lien: ouvert ? `${site}/api/acheter` : '', retrait: retirable ? site : '', contact: vendeur.contact, site, clePublique: vendeur.clePublique ?? null,
   // Phase d'essai : tout débloqué, tant que la vente est fermée.
   libre: !ouvert && !!vendeur.premiumOffert,
-  comptes,
+  comptes, connexions,
 })};\n`);
 
 const fichiers = tous(APP);
@@ -116,10 +118,10 @@ self.addEventListener('fetch', (e) => {
     const reception = !!process.env.FELTRO_AVIS, source = process.env.FELTRO_AVIS || process.env.FELTRO_AVIS_PUBLIES;
     if (source && !reception && !fs.existsSync(path.resolve(__dirname, source))) throw new Error('FELTRO_AVIS_PUBLIES : fichier introuvable');
     const avis = source ? (await import(`file://${path.join(__dirname, 'boutique', 'avis.mjs').replaceAll('\\', '/')}`)).rangement(path.resolve(__dirname, source)).lister() : null;
-    fabriquer({ vendeur, ouvert, retirable, lancement, montant, version: numero, exe, sortie: path.join(D, 'site'), avis, reception, comptes });
+    fabriquer({ vendeur, ouvert, retirable, lancement, montant, version: numero, exe, sortie: path.join(D, 'site'), avis, reception, comptes, connexions });
     fs.copyFileSync(path.join(__dirname, 'feltro.ico'), path.join(D, 'site', 'favicon.ico'));
   }
-  const config = { ouvert, prix, site, contact: vendeur.contact, retours: vendeur.retours, version, expediteur: vendeur.stripe.expediteur, vendeur: vendeur.vendeur, tvaEn: 'VAT not applicable, article 293 B of the French tax code' };
+  const config = { connexions, ouvert, prix, site, contact: vendeur.contact, retours: vendeur.retours, version, expediteur: vendeur.stripe.expediteur, vendeur: vendeur.vendeur, tvaEn: 'VAT not applicable, article 293 B of the French tax code' };
   fs.writeFileSync(path.join(D, 'site', '_worker.js'), fs.readFileSync(path.join(__dirname, 'boutique', 'serveur.mjs'), 'utf8').replace("import { CONFIG } from './config.mjs';", () => `const CONFIG = ${JSON.stringify(config)};`).replace("import administration from './admin.mjs';", () => fs.readFileSync(path.join(__dirname, 'boutique', 'admin.mjs'), 'utf8').replace('export default ', '')).replace("import comptes from './compte.mjs';", () => fs.readFileSync(path.join(__dirname, 'boutique', 'compte.mjs'), 'utf8').replace('export default ', '')));
   fs.writeFileSync(path.join(D, 'site', '_routes.json'), JSON.stringify({ version: 1, include: ['/api/*', '/admin', '/admin/*', '/cle', '/cle/*', '/en/key', '/en/key/*', '/de/*'], exclude: [] }));
   if (vendeur.retours) {

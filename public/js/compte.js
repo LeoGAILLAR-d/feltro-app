@@ -6,6 +6,7 @@ const API = `${document.querySelector('meta[name=version]')?.dataset.mode === 'w
 const ERREURS = {
   email: "Cette adresse e-mail n'est pas valable.", code: 'Le code comporte 6 chiffres.', faux: "Code incorrect.", expire: 'Code expiré. Demandes-en un nouveau.',
   deja: 'Ce compte a déjà la licence.', plein: 'Trop de demandes de code pour le moment. Réessaie demain.', appareils: "Nombre maximal d'appareils atteint pour cette licence.", annulee: 'Cette licence est annulée.', trop: 'Trop d’essais. Réessaie dans une heure.',
+  preuve: 'Connexion non aboutie. Réessaie, ou demande un code par e-mail.', sansadresse: "Ce compte ne donne pas d'adresse e-mail. Demande un code par e-mail.",
   service: 'Le service ne répond pas. Réessaie dans quelques minutes.',
 };
 
@@ -21,9 +22,33 @@ export const demanderCode = (email, langue) => appeler('code', { email: email.tr
 const licenceDe = (r) => r.licence && { genre: 'achat', parCompte: true, cle: r.licence.cle, activation: r.licence.activation, fin: r.licence.fin || 0, vue: Date.now() };
 export const adresseAchat = async (compte, langue) => (await appeler('acheter', { jeton: compte.jeton, langue })).url;
 export const licenceDuCompte = async (compte, appareil) => licenceDe(await appeler('licence', { jeton: compte.jeton, activation: appareil }));
-export async function entrer(email, code, appareil) {
-  const r = await appeler('entrer', { email: email.trim(), code, activation: appareil });
-  return { nouveau: r.nouveau, souci: r.souci && (ERREURS[r.souci] ?? ERREURS.service), compte: { email: email.trim(), jeton: r.jeton, synchro: 0 }, licence: licenceDe(r) };
+const ouvert = (r, email) => ({ nouveau: r.nouveau, souci: r.souci && (ERREURS[r.souci] ?? ERREURS.service), compte: { email, jeton: r.jeton, synchro: 0 }, licence: licenceDe(r) });
+export const entrer = async (email, code, appareil, preuve) => ouvert(await appeler('entrer', { email: email.trim(), code, activation: appareil, ...preuve }), email.trim());
+
+const PORTES = { google: 'https://accounts.google.com/o/oauth2/v2/auth', microsoft: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize' };
+const hexa = (o) => [...new Uint8Array(o)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const hasard = () => hexa(crypto.getRandomValues(new Uint8Array(32)));
+export async function partirChez(par, payer) {
+  const cle = hasard(), etat = hasard();
+  // localStorage : une appli installée peut revenir dans une autre fenêtre.
+  localStorage.setItem('feltro-connexion', JSON.stringify({ cle, etat, payer, quand: Date.now() }));
+  const nonce = hexa(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cle)));
+  location.assign(`${PORTES[par]}?${new URLSearchParams({ client_id: BOUTIQUE.connexions[par], redirect_uri: `${BOUTIQUE.site}/app/`, response_type: 'id_token', response_mode: 'fragment', scope: 'openid email', nonce, state: etat, prompt: 'select_account' })}`);
+}
+// Retour de Google ou Microsoft : null si l'adresse n'en est pas un, sans preuve si la personne a annulé.
+export function retourExterne(ancre) {
+  const p = new URLSearchParams(ancre.slice(1));
+  if (!p.has('state') || !(p.has('id_token') || p.has('error'))) return null;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem('feltro-connexion')); localStorage.removeItem('feltro-connexion'); } catch {}
+  const bon = d?.etat === p.get('state') && Date.now() - d.quand < 20 * 60000;
+  if (bon && p.get('error') === 'access_denied') return { payer: d.payer };
+  if (!bon || !p.has('id_token')) return { souci: ERREURS.preuve };
+  return { payer: d.payer, preuve: { preuve: p.get('id_token'), cle: d.cle } };
+}
+export async function entrerAvec(preuve, appareil) {
+  const r = await appeler('externe', { ...preuve, activation: appareil });
+  return r.confirmer ? r : ouvert(r, r.email);
 }
 export const supprimerCompte = (compte) => appeler('supprimer', { jeton: compte.jeton });
 

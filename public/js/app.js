@@ -13,7 +13,7 @@ import { Micro } from './micro.js';
 import { Touches } from './touches.js';
 import { ouvrirStockage, raccourcir, exporter, restaurer, assainir, version } from './stockage.js';
 import { ESSAI, activer, reverifier, empreinte } from './licence.js';
-import { adresseAchat, demanderCode, entrer, licenceDuCompte, supprimerCompte, synchroniser, changerProprietaire, fermerSession } from './compte.js';
+import { adresseAchat, demanderCode, entrer, licenceDuCompte, supprimerCompte, entrerAvec, partirChez, retourExterne, synchroniser, changerProprietaire, fermerSession } from './compte.js';
 import { BOUTIQUE } from './boutique.js';
 import { noter, derniers, serie, record, joursJoues, semaine, parMorceau, noterJustesse, justesse, cleJour } from './journal.js';
 import { t, langue, nombre, traduirePage } from './langue.js';
@@ -2169,7 +2169,8 @@ async function activerCle() {
 }
 const avecCompte = () => BOUTIQUE.comptes && (enLigne || !!BOUTIQUE.site);
 // Achat fait avec une autre adresse que le compte ouvert : seule la licence est prise.
-let courriel = '', pourAchat = false, versPaiement = false, attendAchat = false;
+// aLier : preuve Google ou Microsoft dont l'adresse reste à confirmer par un code.
+let aLier = null, courriel = '', pourAchat = false, versPaiement = false, attendAchat = false;
 const DUREE_CODE = 10 * 60000;
 $('activation').onsubmit = (e) => {
   e.preventDefault();
@@ -2218,6 +2219,9 @@ function afficherCompte() {
   $('compte-raison').textContent = versPaiement ? t('La licence sera active sur le compte de cette adresse e-mail, sur tous tes appareils.') : t('Retrouve tes progrès sur tous tes appareils.');
   $('compte-dehors').hidden = !!c && !pourAchat;
   $('compte-dedans').hidden = !c || pourAchat;
+  // Google et Microsoft ne renvoient que vers l'adresse du site.
+  for (const b of document.querySelectorAll('#compte-chez button')) b.hidden = !BOUTIQUE.connexions[b.dataset.chez];
+  $('compte-chez').hidden = !enLigne || location.origin !== BOUTIQUE.site || pourAchat || !Object.keys(BOUTIQUE.connexions).length;
   if (!c) return;
   $('compte-nom').textContent = c.email;
   $('compte-etat').textContent = $('p-compte-etat').textContent = c.synchro ? t('Progrès synchronisés le {date}.', { date: new Date(c.synchro).toLocaleString(langue === 'fr' ? 'fr-FR' : 'en-GB') }) : t('Progrès non synchronisés.');
@@ -2229,8 +2233,24 @@ async function attendre(formulaire, travail) {
   try { await travail(); } catch (err) { $('compte-message').textContent = t(err.message); }
   bouton.disabled = false;
 }
-$('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code'), async () => {
-  const r = await entrer(courriel, $('compte-chiffres').value.replace(/\s/g, ''), progression.appareil);
+$('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code'), async () => connecter(await entrer(courriel, $('compte-chiffres').value.replace(/\s/g, ''), progression.appareil, aLier))); };
+for (const b of document.querySelectorAll('#compte-chez button')) b.onclick = () => attendre($('compte-chez'), async () => { ecrire(); await partirChez(b.dataset.chez, versPaiement); });
+async function revenirDeChez({ souci, preuve, payer }) {
+  versPaiement = !!payer;
+  montrerCompte();
+  if (souci) $('compte-message').textContent = t(souci);
+  if (!preuve || progression.compte) return;
+  await attendre($('compte-chez'), async () => {
+    const r = await entrerAvec(preuve, progression.appareil);
+    if (!r.confirmer) return connecter(r);
+    $('compte-adresse').value = r.confirmer;
+    await demanderCode(r.confirmer, langue);
+    aLier = preuve;
+    codeEnvoye(r.confirmer);
+  });
+}
+async function connecter(r) {
+  aLier = null;
   try { delete sessionStorage.codeEnvoye; } catch {}
   courriel = '';
   const meme = !progression.compte || progression.compte.email.toLowerCase() === r.compte.email.toLowerCase();
@@ -2262,7 +2282,7 @@ $('compte-code').onsubmit = (e) => { e.preventDefault(); attendre($('compte-code
   else if (r.licence) annoncer('Connexion réussie. Ta licence est active.', 'reussi', 4500);
   else annoncer('Connexion réussie.', 'reussi', 4500);
   sonner('licence');
-}); };
+}
 const aVie = () => !!progression.licence && !progression.licence.fin;
 function prendre(licence) {
   const a = progression.licence;
@@ -2335,6 +2355,8 @@ const synchroniserPlusTard = async () => { if (!aSynchroniser() || !navigator.on
 setInterval(synchroniserPlusTard, 10 * 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) synchroniserPlusTard(); else if (attendAchat) licenceArrivee(); });
 async function cleDuLien() {
+  const retour = retourExterne(location.hash);
+  if (retour) { history.replaceState(null, '', location.pathname + location.search); return revenirDeChez(retour); }
   if (location.hash === '#compte') { history.replaceState(null, '', location.pathname + location.search); if (avecCompte() && !document.querySelector('dialog[open]')) montrerCompte(); return; }
   if (['#acheter', '#achat'].includes(location.hash)) { const suite = location.hash === '#achat' ? retourAchat : acheterLicence; history.replaceState(null, '', location.pathname + location.search); return document.querySelector('dialog[open]') ? undefined : suite(); }
   const cle = /^#cle=([\w-]{20,200})$/.exec(location.hash)?.[1];

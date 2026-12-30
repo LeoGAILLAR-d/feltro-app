@@ -510,9 +510,13 @@ body.repos :is(#defile, #cascade) { opacity: .14; }
 @keyframes balancer { from { transform: rotate(0); } to { transform: rotate(-56deg); } }
 @keyframes poser { from { transform: translateY(18px); opacity: 0; } }
 @keyframes glisser { from { transform: translateX(60px); opacity: 0; } }
-#licence-achat, #activation, #compte-dehors, #compte-code { display: grid; gap: 12px; }
+#compte-chez:not([hidden]), #licence-achat, #activation, #compte-dehors, #compte-code { display: grid; gap: 12px; }
 .avantages { list-style: none; padding: 0; display: grid; gap: 6px; }
 .avantages li::before { content: "✓"; margin-right: 8px; font-weight: 700; }
+#compte-chez button:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#compte-dehors:has(#compte-code:not([hidden])) #compte-chez { display: none; }
+#compte-chez svg { width: 20px; height: 20px; flex: none; }
+#compte-chez p { margin: 4px 0 0; text-align: center; }
 :is(#activation, #compte-dehors) input { flex: 1; min-width: 0; }
 :is(#licence-message, #compte-message) { color: var(--feutre); min-height: 1.4em; }
 #signaler { cursor: pointer; text-decoration: underline; }
