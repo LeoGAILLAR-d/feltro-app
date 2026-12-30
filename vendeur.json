@@ -24,7 +24,7 @@
     "normal": 39,
     "prevente": 29,
     "enPrevente": true,
-    "finLancement": ""
+    "finLancement": "2027-02-28"
   },
   "stripe": {
     "actif": false,
