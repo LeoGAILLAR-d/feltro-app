@@ -63,6 +63,8 @@ const T = {
 };
 
 // Film de l'accueil, avant le prix (site/film.js).
+// Ces fichiers restent une semaine en cache : l'empreinte dans l'adresse fait passer la nouvelle version tout de suite.
+const frais = (f) => `${f}?v=${createHash('sha256').update(fs.readFileSync(path.join(ICI, f))).digest('hex').slice(0, 8)}`;
 const FILM = { fr: 'accueil-fr.mp4', en: 'accueil-en.mp4' };
 const MUR = ['frere-jacques', 'menuet-en-sol', 'lettre-a-elise', 'clair-de-lune-debussy', 'greensleeves', 'gymnopedie-1', 'nocturne-op9-2', 'lac-des-cygnes', 'the-entertainer', 'amazing-grace', 'prelude-en-do', 'habanera-carmen'];
 const PORTEE = `<g stroke="#f6f1ea" stroke-width="1.6" opacity=".6"><path d="M0 45h520M0 70h520M0 95h520M0 120h520M0 145h520"/></g><g fill="#f6f1ea"><path d="M34 169h52v2H34z"/>${[[60, 170], [160, 157.5], [260, 145], [360, 132.5], [460, 120]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="15" ry="10.5" transform="rotate(-20 ${x} ${y})"/><path d="M${x + 11.6} ${y - 82}h2.6v80h-2.6z"/>`).join('')}</g>`;
@@ -253,7 +255,7 @@ ${espacer(corps(lien, t), l)}
 <section class="profil">${tete(t.profil)}<picture>${haut('profil-m', 900, 1815)}${img('profil', 1900, 1959, t.alt.profil)}</picture><small>${t.profil[2]}</small></section>
 ${rubrique(l)(lien)}<section class="pour"><h2>${POUR[l][0]}</h2><div>${POUR[l][1].map(([h, x]) => `<article><h3>${h}</h3>${puces(x)}</article>`).join('')}</div></section>
 <section class="guides"><div class="vert"><div><h2>${t.lire[0]}</h2><p>${t.lire[1](ETAPES.length)}</p><a class="bouton blanc" href="${lien('parcours')}">${t.lire[2]}</a></div><svg viewBox="0 0 520 190" role="img" aria-label="${t.alt.portee}">${PORTEE}</svg></div><ul>${VEDETTES.filter(lien.connu).map((k) => `<li><a href="${lien(k)}">${lien.connu(k)}</a></li>`).join('')}</ul><p class="plus"><a href="${lien('guides')}">${MOTS[l].tous(GUIDES.length)}</a></p></section>
-<section class="video"><div class="tete"><h2>${t.film[0]}</h2></div><div id="film"><video controls playsinline preload="none" width="1280" height="720" poster="${base}images/accueil/${l}/film.webp" src="${base}video/${FILM[l]}" aria-label="${t.film[0]}"></video><button hidden><i aria-hidden="true"></i><span>${t.film[2]}<small>${t.film[3]}</small></span></button></div></section>
+<section class="video"><div class="tete"><h2>${t.film[0]}</h2></div><div id="film"><video controls playsinline preload="none" width="1280" height="720" poster="${base}${frais(`images/accueil/${l}/film.webp`)}" src="${base}${frais(`video/${FILM[l]}`)}" aria-label="${t.film[0]}"></video><button hidden><i aria-hidden="true"></i><span>${t.film[2]}<small>${t.film[3]}</small></span></button></div></section>
 <section class="prix" id="${l === 'fr' ? 'prix' : 'price'}">${tete(t.prixTitre)}<div class="deux"><article><h3>${t.libre[0]}</h3><p class="somme">${euros(0, l)}</p>${puces(t.libre[1])}${essayer}${exe ? `<small>${t.windows}</small>` : ''}</article>
 <article class="plein"><h3>${t.licence[0]}</h3><p class="somme">${euros(montant, l)} <span>${t.licence[1]}</span></p>${puces(t.licence[2])}<p class="retour"><b>${t.retour[0]}</b>${t.retour[1]}</p>${ouvert ? `<a class="bouton" rel="nofollow" href="/app/#acheter">${t.licence[3]}</a>` : `<p class="bientot">${t.ferme}</p>`}<small>${t.union} ${t.lancement(euros(prix.prevente, l), lancement && jour(l), euros(prix.normal, l))}</small></article></div></section>
 <section class="questions"><h2>${t.qTitre}</h2><div>${t.questions(ouvert).map(([q, r], i) => `<details${i ? '' : ' open'}><summary>${q}</summary><p>${r}</p></details>`).join('')}</div></section>
