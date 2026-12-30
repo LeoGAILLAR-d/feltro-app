@@ -324,3 +324,6 @@ button.bouton { border: 0; font-family: inherit; cursor: pointer; justify-self: 
 }
 @media (max-width: 400px) { .accueil .rouge li { padding: 0 12px; font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .accueil * { transition: none !important; } }
+.texte .pour-pc { max-width: 860px; margin-top: 14px; font-size: 15px; }
+.pour-pc a { display: none; }
+@media (pointer: coarse) { .pour-pc a { display: inline-block; padding: 8px 0; } }

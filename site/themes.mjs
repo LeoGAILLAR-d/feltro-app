@@ -7,7 +7,7 @@ export const THEMES = [
   { fr: ['Brancher son piano', 'Le bon câble, le bon réglage, marque par marque.'], en: ['Connecting your piano', 'The right cable and setting, brand by brand.'], cles: ['cable', 'depannage', 'yamaha', 'casio', 'roland', 'korg', 'kawai', 'bluetooth', 'micro', 'latence'] },
   { fr: ['L\'ordinateur', 'Ce qui marche, et ce qui ne marche pas, sur chaque système.'], en: ['Your computer', 'What works, and what does not, on each system.'], cles: ['windows', 'mac', 'linux', 'chromemidi', 'ipad'] },
   { fr: ['Partitions et fichiers', 'Trouver, convertir et corriger une partition.'], en: ['Scores and files', 'Finding, converting and correcting a score.'], cles: ['pdf', 'mxl', 'musescore', 'musescorecom', 'midixml', 'midi', 'libres', 'export', 'scan', 'midipartition', 'doigtes'] },
-  { fr: ['Comparer les logiciels', 'Pour travailler sa propre partition, Feltro passe devant : comparaisons à l\'appui, prix et sources compris.'], en: ['Comparing software', 'For practising your own score, Feltro comes first: here are the comparisons, with prices and sources.'], cles: ['synthesia', 'abonnement', 'flowkey', 'simply', 'skoove', 'marvel', 'soundslice', 'touche', 'booster'] },
+  { fr: ['Comparer les logiciels', 'Ce que chaque logiciel lit, attend et coûte, avec les sources.'], en: ['Comparing software', 'What each program reads, waits for and costs, with sources.'], cles: ['synthesia', 'abonnement', 'flowkey', 'simply', 'skoove', 'marvel', 'soundslice', 'touche', 'booster'] },
 ];
 export const VEDETTES = ['notes', 'rythme', 'deuxmains', 'dechiffrage', 'reprise', 'choixclavier'];
 // L'ordre du parcours de lecture : précédent, suivant et numéro d'étape.
