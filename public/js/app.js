@@ -1,4 +1,4 @@
-import { Partition, propre } from './partition.js';
+import { Partition, propre, deplier } from './partition.js';
 import { Clavier } from './clavier.js';
 import { Entree } from './entree.js';
 import { Son } from './son.js';
@@ -484,7 +484,7 @@ async function graverMiennes(noms) {
         await gravure;
         await new Promise((ok) => setTimeout(ok, 30));
         if (tour !== gravuresLancees || ecran !== 'bibliotheque') return;
-        const lu = matiere(cle, tampon);
+        const lu = await matiere(cle, tampon);
         g = await partition.incipit(lu.midi ? midiVersXml(lu.midi, roles).xml : lu.donnees, lu.midi ? null : roles);
         await cache?.put(ou, new Response(JSON.stringify(g))).catch(() => {});
       }
@@ -740,7 +740,9 @@ window.addEventListener('popstate', () => {
 });
 
 const REFUS = [
-  [/\.ms[cz]z?$/i, 'Fichier MuseScore : exporte-le en MusicXML depuis MuseScore Studio, puis ajoute-le ici.'],
+  [/\.msc[xz]$/i, 'Fichier MuseScore : exporte-le en MusicXML depuis MuseScore Studio, puis ajoute-le ici.'],
+  [/\.(sib|musx?|dorico|enc|capx?|gpx?|gp[3-5]|ly|nwc|ptb|tg)$/i, 'Fichier d’un logiciel de partition : exporte-le en MusicXML depuis ce logiciel, puis ajoute-le ici.'],
+  [/\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?|avif)$/i, 'Feltro ne lit pas les photos ni les images. Il faut un fichier PDF, MusicXML ou MIDI.'],
   [/(?<!\.(mid|midi|mxl|musicxml|xml))$/i, 'Format non pris en charge : il faut un fichier PDF, MusicXML ou MIDI.'],
 ];
 async function bloquee(contenu) {
@@ -817,14 +819,8 @@ async function convertirPdf(tampon, nomFichier) {
   }
 }
 
-function decoder(tampon) {
-  const o = new Uint8Array(tampon);
-  const code = o[0] === 0xff && o[1] === 0xfe ? 'utf-16le' : o[0] === 0xfe && o[1] === 0xff ? 'utf-16be' : 'utf-8';
-  const dit = code === 'utf-8' && /^[^>]{0,120}encoding=["']([\w-]+)["']/.exec(String.fromCharCode(...o.subarray(0, 160)))?.[1];
-  try { return new TextDecoder(dit || code).decode(tampon); } catch { return new TextDecoder(code).decode(tampon); }
-}
-
-const matiere = (n, tampon) => (/\.midi?$/i.test(n) ? { midi: lireMidi(tampon) } : { donnees: new Uint8Array(tampon)[0] === 0x50 ? tampon : decoder(tampon) });
+// Un .mxl que le navigateur ne sait pas déplier part tel quel chez Verovio.
+const matiere = async (n, tampon) => (/\.midi?$/i.test(n) ? { midi: lireMidi(tampon) } : { donnees: await deplier(tampon).catch(() => tampon) });
 
 let dernierChoix = 0;
 async function ouvrir(n, demande = ++demandes, bruit = 'ouvrir') {
@@ -842,7 +838,9 @@ async function ouvrir(n, demande = ++demandes, bruit = 'ouvrir') {
     if (choix !== dernierChoix) return null;
     if (!tampon) throw new Error('Fichier introuvable.');
     if (!rep && await bloquee(tampon)) return false;
-    brut = matiere(n, tampon);
+    const lu = await matiere(n, tampon);
+    if (choix !== dernierChoix) return null;
+    brut = lu;
     nom = n;
     prise = [];
     dernier = null;
@@ -860,7 +858,7 @@ async function ouvrir(n, demande = ++demandes, bruit = 'ouvrir') {
   } catch (e) {
     if (choix !== dernierChoix) return null;
     if (!partition.tk) relancer('Feltro n\'a pas pu charger son moteur de partitions. Vérifie ta connexion.');
-    else annoncer(`${n.replace(/^morceaux\//, '')}${langue === 'fr' ? ' ' : ''}: ${t(panne(e))}${n.startsWith('morceaux/') || /Aucune note|de nouveau|réessaie/.test(panne(e)) ? '' : ` ${t('Réexporte-le en MusicXML depuis ton logiciel de partition.')}`}`, 'erreur', 10000);
+    else annoncer(`${n.replace(/^morceaux\//, '')}${langue === 'fr' ? ' ' : ''}: ${t(panne(e))}${n.startsWith('morceaux/') || /Aucune note|de nouveau|réessaie|autre fichier/.test(panne(e)) ? '' : ` ${t('Réexporte-le en MusicXML depuis ton logiciel de partition.')}`}`, 'erreur', 10000);
     const touche = nom !== avant.nom;
     ({ nom, brut } = avant);
     if (avant.ecran !== 'jeu' || !nom) {
@@ -1868,6 +1866,8 @@ $('importer').onclick = () => {
   if ($('ajout').open) $('ajout').close();
   montrerLicence(t('Tu as déjà ajouté ta partition gratuite. Avec la licence, tu en ajoutes sans limite.'));
 };
+// iPhone et Android grisent les .mxl et .musicxml si la page filtre par extension : le tri se fait après le choix.
+if (matchMedia('(pointer: coarse)').matches) $('fichier').removeAttribute('accept');
 $('fichier').onchange = () => { importer($('fichier').files[0]); $('fichier').value = ''; };
 window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('depot'); });
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('depot'); });

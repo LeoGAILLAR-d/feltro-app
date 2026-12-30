@@ -11,6 +11,8 @@ const moyenne = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 
 export function lireMidi(tampon) {
   let m;
+  const v = new DataView(tampon);
+  for (let o = 0; o + 8 <= v.byteLength; o += 8 + v.getUint32(o + 4)) if (v.getUint32(o) === 0x4d54726b && o + 8 + v.getUint32(o + 4) > v.byteLength) throw new Error('Ce fichier est incomplet. Exporte-le ou télécharge-le de nouveau.');
   try { m = new globalThis.Midi(tampon); } catch { throw new Error('Fichier MIDI illisible ou abîmé.'); }
   const notes = m.tracks.flatMap((p) => p.notes);
   const fin = notes.reduce((x, n) => Math.max(x, n.ticks + n.durationTicks), 0);

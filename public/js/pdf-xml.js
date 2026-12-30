@@ -1,5 +1,7 @@
 const CHIFFRES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const SMUFL = { e0a0: 'noteheads.sM1', e0a2: 'noteheads.s0', e0a3: 'noteheads.s1', e0a4: 'noteheads.s2', e050: 'clefs.G', e062: 'clefs.F', e05c: 'clefs.C', e07a: 'clefs.G', e07b: 'clefs.C', e07c: 'clefs.F', e260: 'accidentals.flat', e261: 'accidentals.natural', e262: 'accidentals.sharp', e263: 'accidentals.doublesharp', e264: 'accidentals.flatflat', e4e3: 'rests.0', e4e4: 'rests.1', e4e5: 'rests.2', e4e6: 'rests.3', e4e7: 'rests.4', e4e8: 'rests.5', e240: 'flags.u3', e241: 'flags.d3', e242: 'flags.u4', e243: 'flags.d4', e244: 'flags.u5', e245: 'flags.d5', e1e7: 'dots.dot', e08a: 'timesig.C44', e08b: 'timesig.C22', ...Object.fromEntries(CHIFFRES.map((n, i) => [`e08${i}`, n])) };
+// LilyPond d'avant 2.12 numérote ses altérations en quarts de ton.
+const ANCIENS = { 'accidentals.0': 'accidentals.natural', 'accidentals.2': 'accidentals.sharp', 'accidentals.M2': 'accidentals.flat', 'accidentals.4': 'accidentals.doublesharp', 'accidentals.M4': 'accidentals.flatflat' };
 const ALT = { sharp: 1, flat: -1, natural: 0, doublesharp: 2, flatflat: -2 }, LETTRES = 'CDEFGAB', DIESES = 'FCGDAEB', DIV = 48;
 
 async function gonfler(o) {
@@ -91,7 +93,7 @@ async function releverPage(page, pdf, polices) {
       for (const h of a[0]) {
         if (typeof h === 'number') { tm = fois(tm, [1, 0, 0, 1, (-h * e.t * e.hz) / 1000, 0]); continue; }
         const mm = fois(e.m, tm), [x, y] = point(mm, 0, 0), t = Math.abs(e.t) * Math.hypot(mm[2], mm[3]), l = ((h.width || 0) * e.t) / 1000;
-        const nom = codes?.[h.originalCharCode] || e.f?.differences?.[h.originalCharCode] || '', smufl = SMUFL[h.unicode?.codePointAt(0).toString(16)];
+        const ecrit = codes?.[h.originalCharCode] || e.f?.differences?.[h.originalCharCode] || '', nom = ANCIENS[ecrit] ?? ecrit, smufl = SMUFL[h.unicode?.codePointAt(0).toString(16)];
         const sg = smufl || (/^(noteheads|clefs|accidentals|rests|flags|dots|timesig)\./.test(nom) || (/Emmentaler|feta/i.test(e.f?.name) && CHIFFRES.includes(nom)) ? nom : '');
         if (sg) g.signes.push({ nom: sg, x, y, t, l: l * Math.hypot(mm[0], mm[1]) }); else if (h.unicode) g.textes.push({ c: h.unicode, x, y, t, l: l * Math.hypot(mm[0], mm[1]), signe: /Emmentaler|feta|MScore|Bravura|Leland|Petaluma|Gonville|Gootville|Leipzig|Maestro|Opus|Finale/i.test(e.f?.name || '') });
         tm = fois(tm, [1, 0, 0, 1, (l + e.ec + (h.isSpace ? e.em : 0)) * e.hz, 0]);
@@ -115,7 +117,7 @@ function trier(formes) {
   for (const f of formes) {
     const xs = f.l.map((p) => p[0]), ys = f.l.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), lx = x1 - x0, ly = y1 - y0;
     if (f.courbe && lx > 3 && ly > 0.6) { arcs.push({ x0, x1, y0, y1, ya: f.l[0][1] }); continue; }
-    if (lx < 1.6 && ly > 3 * Math.max(lx, 0.8)) v.push({ x: (x0 + x1) / 2, y0, y1 });
+    if ((lx < 1.6 && ly > 3 * Math.max(lx, 0.8)) || (!f.courbe && lx < 4 && ly > 5 * lx)) v.push({ x: (x0 + x1) / 2, y0, y1 });
     else if (ly < 1.1 && lx > 4 * Math.max(ly, 0.3)) h.push({ y: (y0 + y1) / 2, x0, x1, e: ly + f.ep });
     if (f.l.length >= 4 && lx > 3) {
       let s = 0; f.l.forEach((p, i) => { const q = f.l[(i + 1) % f.l.length]; s += p[0] * q[1] - q[0] * p[1]; });
@@ -236,15 +238,23 @@ function octaves(sys, toutes, g, formes, tetes, suite) {
 }
 
 function lireSysteme(sys, g, f, suite, toutesPortees = sys) {
-  const e = sys[0].e, grand = Math.max(...g.signes.filter((s) => /^noteheads/.test(s.nom)).map((s) => s.t), 1), haut = sys[0].haut + 9 * e, bas = sys.at(-1).bas - 9 * e;
+  const e = Math.max(...sys.map((p) => p.e)), haut = sys[0].haut + 9 * e, bas = sys.at(-1).bas - 9 * e;
   const ecart = (p, y) => (y > p.haut ? y - p.haut : y < p.bas ? p.bas - y : 0), proche = (y) => toutesPortees.reduce((m, p) => (ecart(p, y) < ecart(m, y) ? p : m), sys[0]), dans = (y) => y < haut && y > bas && sys.includes(proche(y)), rang = (y) => sys.reduce((m, p, i) => (ecart(p, y) < ecart(sys[m], y) ? i : m), 0);
-  const signes = g.signes.filter((s) => dans(s.y) && s.t > 0.82 * grand).map((s) => ({ ...s, p: rang(s.y) })), pos = (s) => Math.round((s.y - sys[s.p].bas) / (e / 2));
+  // Une portée de chant ou de soliste est souvent gravée plus petit : tout se mesure à l'échelle de sa portée.
+  const tailles = g.signes.filter((s) => /^noteheads/.test(s.nom)).map((s) => s.t / proche(s.y).e).sort((a, b) => a - b), grand = tailles[tailles.length >> 1] ?? 0;
+  // Trop loin de sa portée, une note tient à ses lignes supplémentaires : elles disent à quelle portée elle est. Celle du tempo (♪ = 63) n'en est pas une.
+  const tenue = (s, i) => { const p = sys[i], bas = s.y < p.bas, n = Math.floor(ecart(p, s.y) / p.e + 0.25), x = s.x + s.l / 2; return n > 0 && Array.from({ length: n }, (_, k) => (bas ? p.bas - (k + 1) * p.e : p.haut + (k + 1) * p.e)).every((y) => f.h.some((h) => Math.abs(h.y - y) < 0.15 * p.e && h.x0 < x && h.x1 > x && h.x1 - h.x0 < 4 * p.e)); };
+  const portee = (s) => { const i = rang(s.y), j = i + (s.y > sys[i].haut ? -1 : 1); return /^noteheads/.test(s.nom) && ecart(sys[i], s.y) && sys[j] && !tenue(s, i) && tenue(s, j) ? j : i; };
+  const poses = g.signes.filter((s) => dans(s.y) && !(/^noteheads/.test(s.nom) && s.y > sys[0].haut && g.textes.some((t) => t.c === '=' && Math.abs(t.y - s.y) < 1.5 * e && t.x > s.x && t.x - s.x < 5 * e))).map((s) => ({ ...s, p: portee(s) }));
+  const signes = poses.filter((s) => s.t > 0.82 * grand * sys[s.p].e), pos = (s) => Math.round((s.y - sys[s.p].bas) / (sys[s.p].e / 2));
   const tetes = signes.filter((s) => /^noteheads/.test(s.nom)), v = f.v.filter((t) => t.y1 < haut + 6 * e && t.y0 > bas - 6 * e);
   const couvre = (x, p) => { let y = p.haut + 0.3 * e; for (const t of v.filter((b) => Math.abs(b.x - x) < 0.4).sort((b, c) => c.y1 - b.y1)) if (t.y1 >= y - 0.4 * e) y = Math.min(y, t.y0); return y <= p.bas + 0.3 * e; };
-  const barres = [...new Set(v.filter((t) => sys.every((p) => couvre(t.x, p)) && (sys.length > 1 || (Math.abs(t.y1 - t.y0 - 4 * e) < 0.5 * e && !tetes.some((n) => Math.abs(n.x - t.x) < 0.3 * e || Math.abs(n.x + n.l - t.x) < 0.3 * e)))).map((t) => t.x))].sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1] > 1.4 * e);
+  // Des queues alignées sur toutes les portées ne font pas une barre de mesure.
+  const queues = (x) => sys.every((_, i) => tetes.some((n) => n.p === i && (Math.abs(n.x - x) < 0.3 * e || Math.abs(n.x + n.l - x) < 0.3 * e)));
+  const barres = [...new Set(v.filter((t) => sys.every((p) => couvre(t.x, p)) && (sys.length > 1 || Math.abs(t.y1 - t.y0 - 4 * e) < 0.5 * e) && !queues(t.x)).map((t) => t.x))].sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1] > 1.4 * e);
   const cles = sys.map((_, i) => signes.filter((s) => s.p === i && /^clefs/.test(s.nom)).sort((a, b) => a.x - b.x));
-  const cleA = (i, x) => (cles[i].filter((c) => c.x < x).at(-1) || cles[i][0])?.nom[6] || (i ? 'F' : 'G');
-  const lettre = (s) => { const d = pos(s) + { G: 30, F: 18, C: 24 }[cleA(s.p, s.x + 0.1)]; return { d, L: LETTRES[d % 7], o: Math.floor(d / 7) }; };
+  const cleA = (i, x) => { const c = cles[i].filter((q) => q.x < x).at(-1) || cles[i][0]; return c ? (c.nom[6] === 'C' && pos(c) === 6 ? 'C4' : c.nom[6]) : i ? 'F' : 'G'; };
+  const lettre = (s) => { const d = pos(s) + { G: 30, F: 18, C: 24, C4: 22 }[cleA(s.p, s.x + 0.1)]; return { d, L: LETTRES[d % 7], o: Math.floor(d / 7) }; };
   const alts = signes.filter((s) => /^accidentals/.test(s.nom)).sort((a, b) => a.x - b.x), armure = new Set(); let ton = 0;
   sys.forEach((_, i) => {
     const c = cles[i][0]; if (!c) return; let x = c.x + 4.4 * e, n = 0, sens = 0;
@@ -264,6 +274,12 @@ function lireSysteme(sys, g, f, suite, toutesPortees = sys) {
     const cle = q ? `${q.x.toFixed(1)}/${q.y0.toFixed(0)}` : `r${n.p}/${Math.round(n.x / (1.4 * e))}`; let a = accords.get(cle);
     if (!a) { a = { q, val, notes: [], x: n.x, p: n.p, points: 0 }; accords.set(cle, a); evs.push(a); }
     a.notes.push(n);
+  }
+  // Sous une même queue, une note en lignes supplémentaires suit la portée de l'accord, même plus près de la voisine.
+  for (const a of evs) {
+    const loin = (n) => ecart(sys[n.p], n.y), m = a.notes.reduce((b, n) => (loin(n) < loin(b) ? n : b));
+    for (const n of a.notes) if (n.p !== m.p && loin(n) > 0.2 * e) n.p = m.p;
+    if (a.notes.every((n) => n.p === m.p)) a.p = m.p;
   }
   for (const a of evs) {
     const ys = a.notes.map((n) => n.y);
@@ -309,7 +325,7 @@ function lireSysteme(sys, g, f, suite, toutesPortees = sys) {
     for (const [a, q] of mieux.pose) Object.assign(a, q);
     const total = Math.max(...l.map((a) => a.on + a.d)), etat = {};
     for (const n of l.flatMap((a) => a.notes.map((q) => ({ q, a }))).sort((x, y) => x.a.on - y.a.on || x.q.x - y.q.x)) {
-      const { d, L, o } = lettre(n.q), al = alts.filter((s) => !armure.has(s) && s.p === n.q.p && pos(s) === pos(n.q) && s.x < n.q.x && s.x > bords[k] && !n.a.notes.some((h) => h.x < s.x - 2 * e) && n.q.x - s.x < 4.2 * e && !tetes.some((h) => h !== n.q && h.p === s.p && pos(h) === pos(s) && h.x > s.x && h.x < n.q.x - 0.5 * e)).at(-1), cl = `${n.q.p}/${d}`;
+      const { d, L, o } = lettre(n.q), al = alts.filter((s) => !armure.has(s) && Math.abs(s.y - n.q.y) < 0.25 * sys[n.q.p].e && s.x < n.q.x && s.x > bords[k] && !n.a.notes.some((h) => h.x < s.x - 2 * e) && n.q.x - s.x < 4.2 * e && !tetes.some((h) => h !== n.q && Math.abs(h.y - s.y) < 0.25 * sys[n.q.p].e && h.x > s.x && h.x < n.q.x - 0.5 * e)).at(-1), cl = `${n.q.p}/${d}`;
       if (al) etat[cl] = ALT[al.nom.slice(12)];
       Object.assign(n.q, { L, o: o + (n.q.dec || 0), alt: etat[cl] ?? (ton > 0 && DIESES.slice(0, ton).includes(L) ? 1 : ton < 0 && DIESES.slice(7 + ton).includes(L) ? -1 : 0) });
     }
@@ -333,7 +349,7 @@ function lireSysteme(sys, g, f, suite, toutesPortees = sys) {
   return mesures;
 }
 
-const net = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), CLE = { G: ['G', 2], F: ['F', 4], C: ['C', 3] };
+const net = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'), CLE = { G: ['G', 2], F: ['F', 4], C: ['C', 3], C4: ['C', 4] };
 function ecrire(mesures, { titre, auteur, tempo }, nb) {
   let avant = {};
   const corps = mesures.map((m, k) => {

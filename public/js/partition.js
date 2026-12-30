@@ -34,6 +34,141 @@ function verifierZip(tampon) {
   }
 }
 
+async function inflater(octets) {
+  return new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+}
+function decoder(tampon) {
+  const o = new Uint8Array(tampon);
+  const code = o[0] === 0xff && o[1] === 0xfe ? 'utf-16le' : o[0] === 0xfe && o[1] === 0xff ? 'utf-16be' : 'utf-8';
+  const dit = code === 'utf-8' && /^[^>]{0,120}encoding=["']([\w-]+)["']/.exec(String.fromCharCode(...o.subarray(0, 160)))?.[1];
+  try { return new TextDecoder(dit || code).decode(tampon); } catch { return new TextDecoder(code).decode(tampon); }
+}
+export async function deplier(contenu) {
+  if (typeof contenu === 'string') return contenu;
+  const o = new Uint8Array(contenu);
+  if (o[0] !== 0x50 || o[1] !== 0x4b) return decoder(contenu);
+  const v = new DataView(o.buffer, o.byteOffset, o.byteLength);
+  let fin = o.length - 22;
+  while (fin >= 0 && v.getUint32(fin, true) !== 0x06054b50) fin--;
+  if (fin < 0) throw new Error(TROP);
+  const fichiers = new Map();
+  for (let n = v.getUint16(fin + 10, true), c = v.getUint32(fin + 16, true); n > 0; n--) {
+    const nom = new TextDecoder().decode(o.subarray(c + 46, c + 46 + v.getUint16(c + 28, true)));
+    fichiers.set(nom, { methode: v.getUint16(c + 10, true), taille: v.getUint32(c + 20, true), gros: v.getUint32(c + 24, true), ou: v.getUint32(c + 42, true) });
+    c += 46 + v.getUint16(c + 28, true) + v.getUint16(c + 30, true) + v.getUint16(c + 32, true);
+  }
+  const lire = async (nom) => {
+    const f = fichiers.get(nom);
+    if (!f || f.gros > 40e6) throw new Error(TROP);
+    const debut = f.ou + 30 + v.getUint16(f.ou + 26, true) + v.getUint16(f.ou + 28, true), brut = o.slice(debut, debut + f.taille);
+    return decoder(f.methode ? await inflater(brut) : brut.buffer);
+  };
+  const racine = fichiers.has('META-INF/container.xml') && /full-path=["']([^"']+)["']/.exec(await lire('META-INF/container.xml'))?.[1];
+  return lire(racine || [...fichiers.keys()].find((n) => !n.startsWith('META-INF') && /\.(musicxml|xml)$/i.test(n)));
+}
+
+const FIGURES = [['breve', 8], ['whole', 4], ['half', 2], ['quarter', 1], ['eighth', 0.5], ['16th', 0.25], ['32nd', 0.125], ['64th', 0.0625], ['128th', 0.03125]];
+function figure(q, rapports) {
+  for (const [a, n] of rapports) for (const points of [0, 1, 2]) for (const [type, v] of FIGURES) {
+    if (Math.abs((q * a) / n - v * (2 - 0.5 ** points)) < q * 0.01) return { type, points, a, n };
+  }
+  return null;
+}
+// Verovio joue une note sans <type> comme une noire, ignore un triolet sans <tuplet> et raccourcit une mesure finie par <forward> : écrire ce qui manque.
+function completer(xml) {
+  const compte = (re) => xml.match(re)?.length ?? 0;
+  if (!/<(time-modification|forward)[\s>]/.test(xml) && compte(/<note[\s>]/g) <= compte(/<type[\s>]/g)) return xml;
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  if (doc.querySelector('parsererror')) return xml;
+  const nb = (el, nom) => Number(el.querySelector(`:scope > ${nom}`)?.textContent) || 0;
+  const ajouter = (parent, avant, nom, texte, attributs = {}) => {
+    const el = doc.createElement(nom);
+    if (texte) el.textContent = texte;
+    for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+    return parent.insertBefore(el, avant);
+  };
+  let change = false;
+  for (const part of doc.querySelectorAll('score-partwise > part')) {
+    let noire = 1;
+    for (const mesure of part.children) {
+      const voix = new Map();
+      let ici = 0, bout = 0, loin = 0, dernier = null, derniereVoix = '';
+      for (const el of [...mesure.children]) {
+        const nom = el.localName;
+        if (nom === 'attributes') noire = nb(el, 'divisions') || noire;
+        const d = nb(el, 'duration') / noire;
+        if (nom === 'backup') ici -= d;
+        if (nom === 'forward') { ici += d; if (ici > loin) { loin = ici; dernier = el; } }
+        if (nom !== 'note' || el.querySelector(':scope > grace')) continue;
+        const accord = el.querySelector(':scope > chord');
+        if (!accord) { ici += d; bout = Math.max(bout, ici); }
+        const cle = el.querySelector(':scope > voice')?.textContent.trim() ?? '';
+        derniereVoix = cle;
+        if (!voix.has(cle)) voix.set(cle, []);
+        voix.get(cle).push({ el, d, accord });
+      }
+      if (dernier && loin > bout + 0.01) {
+        const silence = doc.createElement('note');
+        silence.setAttribute('print-object', 'no');
+        ajouter(silence, null, 'rest');
+        for (const x of [...dernier.children]) silence.append(x);
+        dernier.replaceWith(silence);
+        const cle = silence.querySelector('voice')?.textContent.trim() ?? derniereVoix;
+        if (cle && !silence.querySelector('voice')) ajouter(silence, null, 'voice', cle);
+        voix.set(cle, [...(voix.get(cle) ?? []), { el: silence, d: nb(silence, 'duration') / noire }]);
+        change = true;
+      }
+      for (const suite of voix.values()) {
+        let ouverts = 0, groupe = null;
+        const fermer = () => {
+          if (!groupe) return;
+          for (const [n, type] of [[groupe.de, 'start'], [groupe.a, 'stop']]) {
+            const ou = n.querySelector(':scope > notations') ?? ajouter(n, n.querySelector(':scope > lyric'), 'notations');
+            ajouter(ou, null, 'tuplet', '', { type, bracket: 'no', 'show-number': 'none' });
+          }
+          groupe = null;
+          change = true;
+        };
+        for (const { el, d, accord } of suite) {
+          let modif = el.querySelector(':scope > time-modification');
+          const seul = suite.length === 1 && el.querySelector(':scope > rest');
+          if (d && !seul && !el.querySelector(':scope > type')) {
+            const f = figure(d, modif ? [[nb(modif, 'actual-notes') || 1, nb(modif, 'normal-notes') || 1]] : [[1, 1], [3, 2], [5, 4], [7, 4]]);
+            if (f) {
+              const avant = [...el.children].find((x) => /^(dot|accidental|time-modification|stem|notehead|notehead-text|staff|beam|notations|lyric|play|listen)$/.test(x.localName)) ?? null;
+              ajouter(el, avant, 'type', f.type);
+              if (!el.querySelector(':scope > dot')) for (let i = f.points; i--;) ajouter(el, avant, 'dot');
+              if (!modif && f.a !== f.n) {
+                modif = ajouter(el, avant, 'time-modification');
+                ajouter(modif, null, 'actual-notes', f.a);
+                ajouter(modif, null, 'normal-notes', f.n);
+              }
+              change = true;
+            }
+          }
+          if (accord) continue;
+          const signes = [...el.querySelectorAll(':scope > notations > tuplet')], debuts = signes.filter((x) => x.getAttribute('type') === 'start').length;
+          const a = modif ? nb(modif, 'actual-notes') : 1, n = modif ? nb(modif, 'normal-notes') : 1;
+          if (ouverts || debuts || a === n || !a || !n || el.querySelector('tremolo')) fermer();
+          else {
+            if (groupe && groupe.r !== a / n) fermer();
+            const v = FIGURES.find(([t]) => t === el.querySelector(':scope > type')?.textContent.trim())?.[1] ?? d;
+            groupe ??= { de: el, r: a / n, total: 0, base: v };
+            groupe.a = el;
+            groupe.total += d;
+            groupe.base = Math.min(groupe.base, v);
+            const tours = groupe.total / (n * groupe.base);
+            if (tours > 0.5 && Math.abs(tours - Math.round(tours)) < 0.02) fermer();
+          }
+          ouverts = Math.max(0, ouverts + debuts - (signes.length - debuts));
+        }
+        fermer();
+      }
+    }
+  }
+  return change ? new XMLSerializer().serializeToString(doc) : xml;
+}
+
 const auteurDe = (mei) => mei.querySelector('fileDesc composer, fileDesc persName[role=composer], fileDesc creator')?.textContent.trim();
 function distribuer(mei, rolesVoulus) {
   const portees = [...mei.querySelectorAll('scoreDef')][0]?.querySelectorAll('staffDef') || [];
@@ -99,7 +234,9 @@ export class Partition {
     if (typeof donnees !== 'string') verifierZip(donnees);
     else if (/<score-(partwise|timewise)[\s>]/.test(donnees) && !/<\/score-(partwise|timewise)\s*>/.test(donnees)) throw new Error('Ce fichier est incomplet. Exporte-le ou télécharge-le de nouveau.');
     else if (/<score-timewise[\s>]/.test(donnees)) throw new Error("Cette variante de MusicXML (score-timewise) n'est pas prise en charge.");
-    const ok = typeof donnees === 'string' ? tk.loadData(donnees) : tk.loadZipDataBuffer(donnees);
+    else if (!/<score-partwise[\s>]/.test(donnees)) throw new Error('Ce fichier ne contient pas de partition lisible.');
+    // Écrite en petit n'est pas une réplique : seul <cue/> dit de ne pas jouer la note.
+    const ok = typeof donnees === 'string' ? tk.loadData(completer(donnees).replace(/<type\s+size=["']cue["']\s*>/g, '<type>')) : tk.loadZipDataBuffer(donnees);
     if (!ok || !tk.getPageCount()) throw new Error('Ce fichier ne contient pas de partition lisible.');
   }
   lire(rolesVoulus, supplement) {
@@ -117,10 +254,19 @@ export class Partition {
     const voies = distribuer(mei, rolesVoulus);
     const role = new Map(voies.map((v) => [v.cle, v.role]));
 
+    const parXml = new Map([...mei.querySelectorAll('chord, note')].map((el) => [idDe(el), el]));
     const suite = new Map(), estSuite = new Set();
     for (const l of mei.querySelectorAll('tie')) {
       const a = l.getAttribute('startid')?.slice(1), b = l.getAttribute('endid')?.slice(1);
-      if (a && b) { suite.set(a, b); estSuite.add(b); }
+      // Tenue depuis un ornement : c'est la vraie note qui se joue.
+      if (a && b && !parXml.get(a)?.closest('[grace], [cue=true]')) { suite.set(a, b); estSuite.add(b); }
+    }
+
+    // Verovio étale les accords arpégés : pour qui joue, toutes leurs notes tombent ensemble.
+    for (const a of mei.querySelectorAll('arpeg')) {
+      const ids = `${a.getAttribute('plist') ?? ''} ${a.getAttribute('startid') ?? ''}`.split(/\s+/).filter(Boolean).flatMap((x) => { const el = parXml.get(x.slice(1)); return el?.localName === 'chord' ? [...el.querySelectorAll('note')].map(idDe) : [x.slice(1)]; }).filter((i) => debut.has(i));
+      const q = Math.min(...ids.map((i) => debut.get(i)));
+      for (const i of ids) debut.set(i, q);
     }
 
     const mesures = [], notes = [], parId = new Map(), hauteurs = new Map();
@@ -128,12 +274,19 @@ export class Partition {
     for (const el of mei.querySelectorAll('meterSig, measure, staffDef')) {
       if (el.localName === 'staffDef') { hauteurs.clear(); continue; }
       if (el.localName === 'meterSig') {
-        const n = parseInt(el.getAttribute('count'), 10), d = parseInt(el.getAttribute('unit'), 10);
+        const n = (el.getAttribute('count') ?? '').split('+').reduce((x, y) => x + parseInt(y, 10), 0), d = parseInt(el.getAttribute('unit'), 10);
         if (n && d) chiffrage = { n, d };
         continue;
       }
       const q0 = mesureQ.get(idDe(el));
       if (q0 === undefined) continue;
+      // Verovio ne garde qu'un tempo par mesure, posé au début : reprendre chacun à sa place.
+      const places = [...el.querySelectorAll('tempo')].map((x) => ({ q: q0 + ((Number(x.getAttribute('tstamp')) - 1) * 4) / chiffrage.d, bpm: Number(x.getAttribute('midi.bpm')) || (Number(x.getAttribute('mm')) * 4 * (2 - 0.5 ** (Number(x.getAttribute('mm.dots')) || 0))) / Number(x.getAttribute('mm.unit')) })).filter((x) => x.q >= q0 && x.bpm > 0);
+      if (places.length) {
+        for (let i = tempos.length; i--;) if (tempos[i].q === q0) tempos.splice(i, 1);
+        // Aucun tempo au début : celui d'avant continue.
+        tempos.push(...places);
+      }
       const k = mesures.length;
       mesures.push({ k, id: idDe(el), n: el.getAttribute('n'), q0, chiffrage, tolerees: new Set() });
       for (const staff of el.querySelectorAll(':scope > staff')) for (const layer of staff.querySelectorAll('layer')) {
@@ -145,6 +298,7 @@ export class Partition {
           let q = debut.get(id);
           const petite = note.closest('[grace]');
           if (petite) {
+            if (ornement?.bloc) ornement = null;
             ornement ??= { q, appuyee: petite.getAttribute('grace') === 'acc' };
             mesures[k].tolerees.add(p);
             if (k) mesures[k - 1].tolerees.add(p);
@@ -156,7 +310,9 @@ export class Partition {
             ornement.bloc = bloc;
             if (ornement.q < q && (ornement.appuyee || (net(ornement.q) && !net(q)))) q = ornement.q;
           }
-          const main = role.get(staff.getAttribute('n')) || 'A';
+          if (note.closest('[cue=true]')) continue;
+          // Note cachée : l'ordinateur la joue, on ne demande pas une note qui ne se voit pas.
+          const main = note.closest('[visible=false]') && role.get(staff.getAttribute('n')) !== 'X' ? 'A' : role.get(staff.getAttribute('n')) || 'A';
           if (main === 'X' || (main !== 'A' && (p < 21 || p > 108))) continue;
           const n = { id, ids: [id], p, q: rond(q), fin: fin.get(id) ?? q + 0.25, main, mesure: k };
           parId.set(id, n);

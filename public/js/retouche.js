@@ -1,4 +1,5 @@
 import { t as traduire, langue } from './langue.js';
+import { deplier } from './partition.js';
 
 const PAS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const DEMI = [0, 2, 4, 5, 7, 9, 11];
@@ -1001,39 +1002,6 @@ export function sons(doc, k) {
     }
   }
   return sortie;
-}
-
-async function inflater(octets) {
-  return new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
-}
-function decoder(tampon) {
-  const o = new Uint8Array(tampon);
-  const code = o[0] === 0xff && o[1] === 0xfe ? 'utf-16le' : o[0] === 0xfe && o[1] === 0xff ? 'utf-16be' : 'utf-8';
-  const dit = code === 'utf-8' && /^[^>]{0,120}encoding=["']([\w-]+)["']/.exec(String.fromCharCode(...o.subarray(0, 160)))?.[1];
-  try { return new TextDecoder(dit || code).decode(tampon); } catch { return new TextDecoder(code).decode(tampon); }
-}
-export async function deplier(contenu) {
-  if (typeof contenu === 'string') return contenu;
-  const o = new Uint8Array(contenu);
-  if (o[0] !== 0x50 || o[1] !== 0x4b) return decoder(contenu);
-  const v = new DataView(o.buffer, o.byteOffset, o.byteLength);
-  let fin = o.length - 22;
-  while (fin >= 0 && v.getUint32(fin, true) !== 0x06054b50) fin--;
-  if (fin < 0) throw new Error('Ce fichier est trop gros ou abîmé.');
-  const fichiers = new Map();
-  for (let n = v.getUint16(fin + 10, true), c = v.getUint32(fin + 16, true); n > 0; n--) {
-    const nom = new TextDecoder().decode(o.subarray(c + 46, c + 46 + v.getUint16(c + 28, true)));
-    fichiers.set(nom, { methode: v.getUint16(c + 10, true), taille: v.getUint32(c + 20, true), gros: v.getUint32(c + 24, true), ou: v.getUint32(c + 42, true) });
-    c += 46 + v.getUint16(c + 28, true) + v.getUint16(c + 30, true) + v.getUint16(c + 32, true);
-  }
-  const lire = async (nom) => {
-    const f = fichiers.get(nom);
-    if (!f || f.gros > 40e6) throw new Error('Ce fichier est trop gros ou abîmé.');
-    const debut = f.ou + 30 + v.getUint16(f.ou + 26, true) + v.getUint16(f.ou + 28, true), brut = o.slice(debut, debut + f.taille);
-    return decoder(f.methode ? await inflater(brut) : brut.buffer);
-  };
-  const racine = fichiers.has('META-INF/container.xml') && /full-path=["']([^"']+)["']/.exec(await lire('META-INF/container.xml'))?.[1];
-  return lire(racine || [...fichiers.keys()].find((n) => !n.startsWith('META-INF') && /\.(musicxml|xml)$/i.test(n)));
 }
 
 const COPIE = / \((corrigé|corrected)\)( \(\d+\))?\.musicxml$/i;

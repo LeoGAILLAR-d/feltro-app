@@ -50,6 +50,8 @@ const BASE = {
   'Aucun fichier ajouté pour le moment.': 'No file added yet.', 'Débutant': 'Beginner', 'Facile': 'Easy', 'Moyen': 'Intermediate', 'Difficile': 'Advanced',
   'Un PDF est une image, je ne peux pas y lire les notes. Prends le fichier MusicXML ou MIDI du morceau.': 'A PDF is a picture, so its notes cannot be read. Use the MusicXML or MIDI file of the piece.',
   'Fichier MuseScore : exporte-le en MusicXML depuis MuseScore Studio, puis ajoute-le ici.': 'MuseScore file: export it as MusicXML from MuseScore Studio, then add it here.',
+  'Fichier d’un logiciel de partition : exporte-le en MusicXML depuis ce logiciel, puis ajoute-le ici.': 'Score software file: export it as MusicXML from that program, then add it here.',
+  'Feltro ne lit pas les photos ni les images. Il faut un fichier PDF, MusicXML ou MIDI.': 'Feltro cannot read photos or images. A PDF, MusicXML or MIDI file is needed.',
   'Format non pris en charge : il faut un fichier PDF, MusicXML ou MIDI.': 'Unsupported format: a PDF, MusicXML or MIDI file is needed.', 'Fichier introuvable.': 'File not found.',
   'Ce fichier ne contient pas de partition lisible.': 'This file contains no readable score.', 'Aucune note trouvée dans ce fichier.': 'No notes found in this file.', 'Fichier MIDI illisible ou abîmé.': 'Unreadable or damaged MIDI file.',
   'Ce MIDI utilise un minutage SMPTE, non pris en charge.': 'This MIDI file uses SMPTE timing, which is not supported.', 'Choisis au moins une piste pour une main.': 'Choose at least one track for a hand.',
