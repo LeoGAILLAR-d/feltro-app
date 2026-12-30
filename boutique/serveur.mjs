@@ -205,12 +205,13 @@ async function conditionsJointes(env, l) {
   return [{ filename: MOTS[l].fichier, content: btoa(s) }];
 }
 
+const vendeur = (l) => { const { nom, adresse, siret } = CONFIG.vendeur; return siret ? `${nom} EI, ${adresse}. SIRET ${siret}` : `${nom}, ${l === 'en' ? 'sole trader, registration in progress' : "entreprise individuelle en cours d'immatriculation"}, ${adresse}`; };
 const acheteur = (s) => s.metadata.courriel || s.customer_details.email;
 async function confirmerAchat(env, s) {
   const l = s.metadata.langue === 'en' ? 'en' : 'fr', m = MOTS[l], d = m.deux, cle = await versCle(env, s.payment_intent), v = CONFIG.vendeur;
   const date = new Date(s.created * 1000).toLocaleDateString(l === 'en' ? 'en-GB' : 'fr-FR', { timeZone: 'Europe/Paris' });
   await stripe(env, `payment_intents/${s.payment_intent}`, { 'metadata[cle]': cle, 'metadata[courriel]': acheteur(s), 'metadata[nom]': String(s.customer_details.name ?? '').slice(0, 200) });
-  const lignes = [m.titre, `${m.compte}${d} ${acheteur(s)}`, `${m.ouvrir}${d} ${CONFIG.site}/app/#achat`, m.actif, `${m.produit}. ${m.total}${d} ${euros(s.amount_total / 100, l, s.currency)}, ${m.le} ${date}. ${l === 'en' ? CONFIG.tvaEn : v.tva}.${s.customer_details.name ? ` ${m.client}${d} ${s.customer_details.name}.` : ''}`, `${m.retract} ${CONFIG.site}/${m.retrait}`, m.joint, `${v.nom} EI, ${v.adresse}. SIRET ${v.siret}. ${v.telephone}. ${CONFIG.contact}`];
+  const lignes = [m.titre, `${m.compte}${d} ${acheteur(s)}`, `${m.ouvrir}${d} ${CONFIG.site}/app/#achat`, m.actif, `${m.produit}. ${m.total}${d} ${euros(s.amount_total / 100, l, s.currency)}, ${m.le} ${date}. ${l === 'en' ? CONFIG.tvaEn : v.tva}.${s.customer_details.name ? ` ${m.client}${d} ${s.customer_details.name}.` : ''}`, `${m.retract} ${CONFIG.site}/${m.retrait}`, m.joint, `${vendeur(l)}. ${v.telephone}. ${CONFIG.contact}`];
   await poster(env, s.payment_intent, { to: acheteur(s), subject: m.sujetAchat, text: lignes.join('\n\n'), html: enHtml(lignes, 1), attachments: await conditionsJointes(env, l) });
 }
 
@@ -340,7 +341,7 @@ async function retractation(requete, env, l) {
   if (!limiter('retractation', reseau(requete), 3) || !(await reserver(env, 2))) return rate(429);
   const date = new Date().toLocaleString(l === 'en' ? 'en-GB' : 'fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
   // Aucun lien possible dans ces e-mails ; une adresse d'achat reste entière pour le vendeur, qui doit retrouver la commande.
-  const ecrire = (...champs) => [m.recuTexte, champs.map((x, i) => `${m.champs[i]}${d} ${x}`).join('\n'), m.rembourse, `${CONFIG.vendeur.nom} EI, ${CONFIG.vendeur.adresse}. ${CONFIG.contact}`];
+  const ecrire = (...champs) => [m.recuTexte, champs.map((x, i) => `${m.champs[i]}${d} ${x}`).join('\n'), m.rembourse, `${vendeur(l)}. ${CONFIG.contact}`];
   const lignes = ecrire(nom, email, achat, date), exactes = ecrire(nom, email, /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(brut) ? brut : achat, date);
   try {
     const heure = new Date().toISOString().slice(0, 13), unique = async (x) => `retrait-${hexa(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${x}|${heure}`))).slice(0, 40)}`;
