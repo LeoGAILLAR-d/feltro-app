@@ -928,6 +928,8 @@ body:is(.joue, .enscene, [data-onglet=apprendre]) #bandeau { display: none; }
 #facons svg { width: 17px; height: 17px; fill: var(--or); }
 #facons .or { border-color: var(--or); }
 body.joue:not(.enscene) .haut { --surface-2: #0000003d; --surface: #ffffff1f; --trait: #f6f1ea33; --bord: #00000040; --texte: var(--ivoire); background: var(--t); color: var(--ivoire); }
+body.joue:not(.enscene) #tempo-ecoute button { color: #f6f1eab8; }
+body.joue:not(.enscene) #tempo-ecoute button[aria-pressed=true] { color: var(--encre); }
 body.joue #fil-titre { font: 600 21px/1.15 var(--signe); }
 @media (min-width: 861px) and (min-height: 501px) { body[data-ecran=jeu][data-onglet=jouer]:not(.joue) #midi { left: auto; right: 32px; top: calc(100% + 18px); } }
 @media (min-width: 861px) and (min-height: 501px) and (max-height: 720px) {
