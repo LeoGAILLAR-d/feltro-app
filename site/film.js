@@ -6,6 +6,7 @@
   bouton.hidden = false;
   bouton.onclick = voir;
   document.getElementById('voir-film').onclick = (e) => { e.preventDefault(); voir(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); });
   // À la fin, l'affiche et le grand bouton reviennent.
   video.onended = () => { document.fullscreenElement && document.exitFullscreen(); video.controls = false; video.load(); bouton.hidden = false; };
 })();

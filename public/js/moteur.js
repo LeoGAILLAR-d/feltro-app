@@ -59,6 +59,7 @@ export class Moteur extends EventTarget {
     this.battreMesure();
     if (this.r.mode === 'live') return this.demarrerLive();
     if (this.r.mode === 'attente') this.demarrerAttente(joue); else this.demarrerTemps();
+    this.elans = this.r.mode === 'attente' ? 0 : 5;
     this.horloge = setInterval(() => this.battre(), 15);
   }
   arreter() {
@@ -75,8 +76,18 @@ export class Moteur extends EventTarget {
     const quand = Math.max(t, maintenant);
     if (note) this.son.jouer(note.p, note.main === 'A' ? 0.45 : 0.62, quand, this.duree(note)); else this.son.clic(quand, fort);
   }
+  // Écran encore en train de se mettre en place : la première note serait en retard sur les tuiles, on reprend le départ.
+  repartir(t) {
+    if (!this.elans || !(this.file[0]?.t < t)) return;
+    this.elans--;
+    this.file = [];
+    this.tete = 0;
+    this.demarrerTemps();
+  }
   battre() {
     const t = this.son.maintenant;
+    this.repartir(t);
+    if (t > this.debut || this.file[0]?.t < t + AVANCE) this.elans = 0;
     const { file } = this;
     if (file.length) {
       while (this.tete < file.length && file[this.tete].t < t + AVANCE) this.envoyer(file[this.tete++], t);
@@ -268,7 +279,7 @@ export class Moteur extends EventTarget {
   suspendre() {
     if (!this.actif || this.pause) return;
     const maintenant = performance.now(), k = this.r.mode === 'tempo' ? this.piece.mesures.findIndex((m, i) => i >= this.r.m0 && (this.position() < m.q1 || i === this.r.m1)) : null;
-    this.pause = { maintenant, k, debut: k === null ? 0 : maintenant + 1000 * (this.quand(this.piece.mesures[k].q0) - this.son.entendu(maintenant)) };
+    this.pause = { maintenant, k, t: this.son.entendu(maintenant), file: this.file, debut: k === null ? 0 : maintenant + 1000 * (this.quand(this.piece.mesures[k].q0) - this.son.entendu(maintenant)) };
     clearInterval(this.horloge);
     clearInterval(this.pouls);
     this.file = [];
@@ -277,10 +288,19 @@ export class Moteur extends EventTarget {
   }
   // Rend, au tempo, l'ancien début de la mesure reprise et le décalage, en millisecondes.
   reprendreJeu() {
-    const { maintenant, k, debut } = this.pause, dt = performance.now() - maintenant;
+    this.elans = 0;
+    const { maintenant, k, debut, t, file } = this.pause, dt = performance.now() - maintenant;
     this.pause = null;
     this.horloge = this.r.mode === 'live' ? null : setInterval(() => this.battre(), 15);
     this.battreMesure();
+    // Sans tempo à tenir, tout reprend où le son s'est tu : l'horloge et les notes à venir glissent de la durée de la pause.
+    if (this.r.mode === 'ecoute' || this.r.mode === 'attente') {
+      const saut = this.son.entendu(performance.now()) + 0.25 - t;
+      this.file = file.filter((x) => x.t > t).map((x) => ({ ...x, t: x.t + saut }));
+      if (this.r.mode === 'ecoute') { this.t0 += saut; this.debut += saut; this.tFin += saut; }
+      if (this.elan) this.elan.t += saut;
+      if (this.repere) { this.repere.t += saut; this.repere.du += saut; }
+    }
     if (k === null) { this.instants = this.instants?.map((t) => t + dt); return null; }
     const { q0 } = this.piece.mesures[k];
     for (const a of this.attendues) if (a.note.q >= q0 - 1e-6) { a.etat = null; delete a.ecart; }
@@ -357,14 +377,15 @@ export class Moteur extends EventTarget {
   position() {
     if (!this.actif) return null;
     if (this.r.mode === 'live') return this.positionLive();
+    this.repartir(this.son.maintenant);
     const { temps } = this.piece;
     if (this.r.mode === 'attente') {
       const cible = this.etapes[this.i]?.q ?? this.q1, t = performance.now(), { elan } = this;
       if (!elan) return cible;
       const v = this.repere ? this.r.vitesse : Math.max(this.r.vitesse, this.allure.v || 0), dt = t - elan.du;
-      return Math.min(cible, temps.q(temps.sec(elan.q) + Math.max(0, this.son.entendu(t) - elan.t) * v) + (dt < 600 ? elan.ecart * Math.exp(-dt / 90) : 0));
+      return Math.min(cible, temps.q(temps.sec(elan.q) + Math.max(0, (this.pause?.t ?? this.son.entendu(t)) - elan.t) * v) + (dt < 600 ? elan.ecart * Math.exp(-dt / 90) : 0));
     }
-    const s = (this.son.entendu(this.pause?.maintenant ?? performance.now()) - this.t0) * this.r.vitesse;
+    const s = ((this.pause?.t ?? this.son.entendu(performance.now())) - this.t0) * this.r.vitesse;
     return s < 0 ? this.q0 + (s * temps.bpm(this.q0)) / 60 : Math.min(this.q1, temps.q(temps.sec(this.q0) + s));
   }
   suivreTemps() {

@@ -53,4 +53,23 @@ for (let t = 0; t < 16000; t += 80) for (let p = 48; p < 85; p++) hasard.push({ 
 const h = jugerRecital(piece, hasard);
 assert.equal(h.note, 0);
 assert.equal(h.fiable, false);
+// Écoute et « attends-moi » : la reprise se fait au même endroit, sans perdre ni répéter une note.
+for (const mode of ['ecoute', 'attente']) {
+  const e = new Moteur(son), sorties = [];
+  Object.assign(e.r, { mode, mains: mode === 'ecoute' ? 'DG' : 'G', m0: 0, m1: 7, vitesse: 1, metronome: false, accompagnement: true });
+  e.charger({ ...piece, notes: [...notes, { q: 28, fin: 29, p: 40, main: 'G', mesure: 7 }].sort((a, b) => a.q - b.q) });
+  son.jouer = (p, v, t) => sorties.push(t);
+  await e.demarrer();
+  const avancer = (ms) => { for (let k = 0; k < ms; k += 5) { ici += 5; e.battre(); } };
+  avancer(4300);
+  const place = e.position(), avant = sorties.length;
+  e.suspendre();
+  ici += 60000;
+  assert.equal(e.position(), place, `${mode} : figé pendant la pause`);
+  e.reprendreJeu();
+  assert.ok(Math.abs(e.position() - place) < 0.55, `${mode} : même endroit`);
+  avancer(4000);
+  const pas = sorties.slice(1).map((t, i) => t - sorties[i]).filter((d) => d > 0.01);
+  assert.ok(sorties.length > avant + 6 && pas.every((d) => Math.abs(d - 0.5) < 0.01 || d > 59), `${mode} : les notes restent en rythme`);
+}
 console.log('Pause et reprise : tout passe');

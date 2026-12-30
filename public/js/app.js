@@ -365,15 +365,17 @@ function couper(parti = false) {
   montrerBoite('coupure');
 }
 function dessinerCoupure() {
-  const e = entree.dernier, pret = !sourd(), attend = !!moteur.pause;
-  if (pret && attend && r.mode !== 'tempo') { reprendreJeu(); return; }
+  const e = entree.dernier, pret = r.mode === 'ecoute' || !sourd(), attend = !!moteur.pause;
+  if (pret && attend && r.mode !== 'tempo' && !ailleurs) { reprendreJeu(); return; }
   $('coupure-titre').textContent = pret ? t(ailleurs ? 'Jeu en pause' : 'Piano branché') : e?.type === 'absent' && attend ? t('Piano débranché') : t('Piano non détecté');
-  $('coupure-texte').textContent = [attend && r.mode === 'tempo' && !(pret && ailleurs) ? t(scene ? 'Le récital est en pause.' : 'Le jeu est en pause.') : '', pret ? attend ? t('Tu reprends au début de la mesure.') : '' : !e || e.type === 'absent' ? t(attend ? 'Rebranche ton piano.' : 'Allume ton piano et branche-le.') : `${t(e.texte, { nom: e.nom })}.`].filter(Boolean).join(' ');
+  $('coupure-texte').textContent = [attend && r.mode === 'tempo' && !(pret && ailleurs) ? t(scene ? 'Le récital est en pause.' : 'Le jeu est en pause.') : '', pret ? attend ? t(r.mode === 'tempo' ? 'Tu reprends au début de la mesure.' : 'Tu reprends au même endroit.') : '' : !e || e.type === 'absent' ? t(attend ? 'Rebranche ton piano.' : 'Allume ton piano et branche-le.') : `${t(e.texte, { nom: e.nom })}.`].filter(Boolean).join(' ');
   $('coupure-suite').textContent = t(attend ? 'Reprendre' : 'Commencer');
   $('coupure-suite').disabled = !pret;
   if (pret) $('coupure-suite').focus();
 }
-function reprendreJeu() {
+async function reprendreJeu() {
+  if (son.ctx.state !== 'running') await son.pret();
+  if (!moteur.pause) return;
   const saut = moteur.reprendreJeu();
   $('coupure').close();
   derniereNote = performance.now();
@@ -387,8 +389,25 @@ function reprendreJeu() {
   for (const a of moteur.attendues.slice(0, moteur.prochaine)) { partition.marquer(a.note, a.etat); cascade.etats.set(a.note, a.etat); if (a.etat === 'manquee') score.rater(); else score.bonne(a.etat); }
 }
 $('coupure-suite').onclick = () => { if (moteur.pause) return reprendreJeu(); $('coupure').close(); parBouton = true; if (onglet === 'recital') commencerRecital(); else lancer(); };
-// Appli quittée pendant un jeu au tempo : pause, au lieu de compter des notes manquées.
-document.addEventListener('visibilitychange', () => { if (document.hidden && moteur.actif && !moteur.pause && r.mode === 'tempo') couper(true); });
+// Appli quittée : jeu en pause, son et micro coupés tout de suite. Le micro et le son reviennent avec elle, la musique attend « Reprendre ».
+let endormir = null, microCoupe = false;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(endormir);
+  if (!document.hidden) {
+    if (endormir) son.ctx.resume();
+    if (microCoupe) micro.ouvrir().catch((e) => annoncer(e.message, 'erreur', 6000));
+    endormir = null;
+    microCoupe = false;
+    return;
+  }
+  if (moteur.actif) { if (!moteur.pause) couper(true); } else if (attenteSuite || relecture || depart || (scene && !scene.fini)) arreter();
+  bruits.taire();
+  for (const p of [...son.tenues.keys()]) son.couper(p);
+  son.silence();
+  microCoupe = micro.ouvert;
+  micro.fermer();
+  if (son.ctx.state === 'running') endormir = setTimeout(() => son.ctx.suspend(), 200);
+});
 $('coupure-changer').onclick = () => { arreter(); afficherReglages(); $('coupure').close(); $('midi').click(); };
 $('coupure').addEventListener('close', () => { if (!moteur.pause) return; if (scene) finirRecital(); else arreterAvecBilan(); });
 

@@ -729,6 +729,7 @@ export const EN = { ...BASE, ...{
   "{n} résultat": "{n} result",
   "{n} résultats": "{n} results",
   'Piano débranché': 'Piano disconnected', 'Piano non détecté': 'Piano not found', 'Le récital est en pause.': 'The recital is paused.', 'Le jeu est en pause.': 'Playing is paused.',
+  'Tu reprends au même endroit.': 'You will pick up where you left off.',
   'Tu reprends au début de la mesure.': 'You will start again from the beginning of the bar.', 'Rebranche ton piano.': 'Plug your piano back in.', 'Reprendre': 'Resume',
   'À reprendre lentement.': 'Take it again slowly.', 'Joue ce qui clignote : {x}.': 'Play what is flashing: {x}.', 'Trop de touches en plus : joue seulement les notes écrites.': 'Too many extra keys: play only the written notes.', 'Trop rapide ? Choisis une allure plus lente.': 'Too fast? Choose a slower pace.',
   'Ce fichier est trop gros : 20 Mo au plus.': 'This file is too large: 20 MB at most.', "Ce fichier n'est pas un PDF lisible.": "This file isn't a readable PDF.",

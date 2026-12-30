@@ -53,10 +53,15 @@ export class Son {
   }
   async pret() { await Promise.race([this.chargement, new Promise((ok) => setTimeout(ok, 6000))]); if (this.ctx.state !== 'running') await this.ctx.resume(); }
   get maintenant() { return this.ctx.currentTime; }
+  // Chrome Android annonce parfois une horloge de sortie fausse de plusieurs secondes, qui rattrape ensuite le son :
+  // on ne la suit que si son retard est plausible et stable, sinon on garde le dernier retard sûr.
   entendu(tPerf) {
-    const o = this.ctx.getOutputTimestamp?.();
-    if (o?.performanceTime) return o.contextTime + (tPerf - o.performanceTime) / 1000;
-    return this.ctx.currentTime - (this.ctx.outputLatency || 0) + (tPerf - performance.now()) / 1000;
+    const o = this.ctx.getOutputTimestamp?.(), ici = performance.now(), brut = this.ctx.currentTime;
+    const sortie = o?.performanceTime ? o.contextTime + (ici - o.performanceTime) / 1000 : brut - (this.ctx.outputLatency || 0), retard = brut - sortie, plausible = retard > -0.05 && retard < 1;
+    this.retard ??= plausible && retard < 0.4 ? retard : 0.05;
+    if (!plausible || !this.temoin || Math.abs(retard - this.temoin.retard) > 0.06) this.temoin = { ici, retard };
+    else if (ici - this.temoin.ici > 2000) this.retard = this.temoin.retard;
+    return (Math.abs(retard - this.retard) < 0.1 ? sortie : brut - this.retard) + (tPerf - ici) / 1000;
   }
   versPerf(t) { return performance.now() + (t - this.ctx.currentTime) * 1000; }
   lancer(p, v, t) {
