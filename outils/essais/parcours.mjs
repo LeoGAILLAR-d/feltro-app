@@ -24,15 +24,49 @@ assert.equal(p.e, 2);
 assert.equal(etats(p), '1110000', '90 % donne 3 étoiles et ouvre une seule étape');
 assert.equal(etats(neuf(JSON.parse(JSON.stringify(p.sauver())), p.records)), '1110000', 'rien ne change en rouvrant le morceau');
 
-// Trois échecs : la vitesse baisse, et 3 étoiles à chaque palier ramènent à la vitesse demandée puis à la suite.
+// Les notes sues, toutes les vitesses sont ouvertes : le ralenti se propose, il ne s'impose pas.
 essai(p, 95); essai(p, 95);
 assert.equal(p.courante.mode, 'tempo');
-for (let i = 0; i < 3; i++) essai(p, 20);
-assert(p.ralentie);
+assert.equal(etats(p), '1111111', 'le tempo normal est ouvert sans passer par 60 et 80 %');
+for (let i = 0; i < 5; i++) { essai(p, 20); assert.equal(p.vitesse, 0.6, 'un échec ne change jamais la vitesse'); assert.equal(p.proposee, i < 2 ? null : 0.5); }
+p.ralentir(p.proposee);
+assert(p.ralentie && p.proposee === null);
 essai(p, 95);
-assert.equal(etats(p), '1111100', 'réussir au ralenti ne suffit pas');
-for (let i = 0; i < 9 && p.e === 4; i++) essai(p, 95);
+assert.equal(p.e, 4, 'réussir au ralenti ne suffit pas');
+assert.equal(p.vitesse, 0.6, 'retour direct à la vitesse demandée');
+const direct = neuf(JSON.parse(JSON.stringify(p.sauver())), structuredClone(p.records));
+direct.aller(0, 6);
+for (let i = 0; i < 3; i++) essai(direct, 20);
+assert.equal(direct.proposee, 0.8);
+essai(direct, 95);
+assert(direct.sectionFaite(0) && direct.s === 1 && !direct.e, 'réussi au tempo : les vitesses lentes sont acquises, on passe au passage suivant');
+essai(p, 95);
 assert.equal(p.e, 5);
+
+// Aucun passage ne redemande le précédent. L'enchaînement vient à la fin : écoute, rappel, puis le tempo.
+for (const s of p.sections) assert(s.etapes.every((e) => e.m0 === s.m0 && e.m1 === s.m1));
+p = neuf();
+for (let i = 0; i < 99 && !p.sections[p.s].entier; i++) if (p.courante.mode === 'ecoute') ecouter(p); else essai(p, 95);
+assert.equal(p.courante.mode, 'ecoute');
+ecouter(p);
+assert.equal(p.courante.nom, 'Rappel des passages, à ton rythme', 'chaque main seule n’est pas redemandée');
+assert.equal(p.aFaire(p.s), 3);
+assert.equal(etats(p, p.s), '1111000');
+essai(p, 95);
+assert.equal(etats(p, p.s), '1111111');
+p.aller(p.s, 6);
+assert.equal(essai(p, 95).avis.type, 'termine');
+assert(p.sections.every((_, i) => p.sectionFaite(i)));
+
+// Ancien profil arrêté sur « Enchaîner » : il passe à la suite, garde ses étoiles, et sa progression ne baisse pas.
+const passe = (n) => Array.from({ length: n }, (_, e) => `1.${e}`), etoiles = (l, rec) => l.reduce((n, e) => n + (enregistrees(rec, e) ? 3 : 0), 0), enregistrees = (rec, e) => rec[cleRecord(e)];
+p = neuf({ v: 2, taille: 4, s: 1, e: 7, faites: passe(7), ouvertes: [...passe(8)] });
+assert.deepEqual([p.s, p.e], [2, 0]);
+assert(p.sectionFaite(1));
+const lie = {};
+enregistrer(lie, { mode: 'tempo', mains: 'DG', m0: 0, m1: 7, vitesse: 0.8, note: 95, trouvees: 9 }, 0);
+assert.equal(neuf(undefined, lie).notees.length, neuf().notees.length + 1);
+assert.equal(etoiles(neuf(undefined, lie).notees, lie), 3, 'les étoiles d’un ancien enchaînement restent comptées');
 
 // Aller au bout : chaque étape de chaque passage, puis du morceau entier, se débloque avec 3 étoiles.
 let termine = false;

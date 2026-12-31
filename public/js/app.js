@@ -1277,9 +1277,16 @@ function montrerCarte(resultat, { texte, etat = '', fete = false, suite = false,
   $('carte').className = [etat, mieux ? 'mieux' : ''].filter(Boolean).join(' ');
   $('carte-suite').hidden = suite;
   const plusDoux = guide && !etat && r.mode === 'tempo' && !resultat.etoiles ? parcours.sections[parcours.s].etapes.findLastIndex((e) => e.mode === 'attente') : -1;
-  $('carte-travail').hidden = guide ? plusDoux < 0 : !conseil && !recital;
-  $('carte-travail').textContent = t(guide ? 'À ton rythme' : recital ? 'Passer au récital' : 'Travailler ce passage');
-  $('carte-travail').onclick = () => (guide ? allerEtape(parcours.s, plusDoux) : recital ? versRecital() : travailler(conseil.action));
+  const plein = guide && etat && !parcours.remonte && !choisirApresFin && parcours.courante.mode === 'tempo' && parcours.courante.vitesse < 1 ? parcours.sections[parcours.s].etapes.findLastIndex((e) => e.vitesse === 1 && e.mode === 'tempo') : -1;
+  const lente = guide && !etat ? parcours.proposee : null, c = parcours.courante, change = (v) => () => { arreter(); parcours.ralentir(v); appliquerEtape(); };
+  const [mot, agir] = !guide ? (recital ? [t('Passer au récital'), versRecital] : conseil ? [t('Travailler ce passage'), () => travailler(conseil.action)] : [])
+    : lente ? [t('Ralentir à {v} %', { v: Math.round(lente * 100) }), change(lente)]
+      : !etat && parcours.ralentie ? [t('Revenir à {v} %', { v: Math.round(c.vitesse * 100) }), change(c.vitesse)]
+        : plein >= 0 ? [t('Passer au tempo normal'), () => allerEtape(parcours.s, plein)]
+          : plusDoux >= 0 ? [t('À ton rythme'), () => allerEtape(parcours.s, plusDoux)] : [];
+  $('carte-travail').hidden = !mot;
+  $('carte-travail').textContent = mot ?? '';
+  $('carte-travail').onclick = agir ?? null;
   $('carte-encore').textContent = bouton || t('Recommencer');
   $('carte-encore').className = guide || (!conseil && !recital) ? 'principal' : '';
   $('carte-travail').className = guide ? '' : 'principal';
@@ -1585,7 +1592,7 @@ function dessinerParcours() {
   garderFocus($('sections'), dessinerSections);
   dessinerReprise();
   garderFocus($('etapes'), dessinerEtapes);
-  const jouables = parcours.sections.filter((s) => !s.groupe).flatMap((s) => s.etapes).filter((e) => e.mode !== 'ecoute');
+  const jouables = parcours.notees;
   fiche().etoiles = { gagnees: jouables.reduce((somme, e) => somme + etoilesEtape(records(), e), 0), total: jouables.length * 3 };
   const ici = parcours.sections[parcours.s].etapes.filter((e) => e.mode !== 'ecoute');
   $('total-etoiles').textContent = `★ ${ici.reduce((somme, e) => somme + etoilesEtape(records(), e), 0)} / ${ici.length * 3}`;
@@ -1704,7 +1711,7 @@ function appliquerEtape() {
   selectionner(c.m0, c.m1);
   dessinerParcours();
 }
-const reprendrePassage = (s) => allerEtape(s, Math.max(0, parcours.sections[s].etapes.findIndex((_, e) => !parcours.faites.has(parcours.cle(s, e)))));
+const reprendrePassage = (s) => allerEtape(s, parcours.aFaire(s));
 function allerEtape(s, e) {
   const enCours = moteur.actif || attenteSuite;
   arreter();
@@ -2551,7 +2558,8 @@ function image(maintenant) {
   const q = moteur.position();
   if (piece) {
     if (q !== null && moteur.actif) $('avance-barre').style.transform = `scaleX(${Math.max(0, Math.min(1, (q - moteur.q0) / (moteur.q1 - moteur.q0))).toFixed(3)})`;
-    if (q !== null && vue !== 'cascade') partition.placer(q);
+    // Pendant le décompte, le curseur attend au début du passage choisi.
+    if (q !== null && vue !== 'cascade') partition.placer(Math.max(q, moteur.q0));
     if (vue !== 'partition' && ecran === 'jeu') {
       const cible = q ?? piece.mesures[r.m0].q0;
       qVue = r.mode === 'attente' && !moteur.actif && Math.abs(cible - qVue) < 8 && Math.abs(cible - qVue) > 1e-4 ? qVue + (cible - qVue) * 0.25 : cible;
@@ -2559,7 +2567,7 @@ function image(maintenant) {
       if (cascadeSale || qVue !== qPeint) {
         cascadeSale = false;
         qPeint = qVue;
-        cascade.dessiner(piece, qVue, r.mains, r.m1 < piece.mesures.length - 1 ? piece.mesures[r.m1].q1 : Infinity);
+        cascade.dessiner(piece, qVue, r.mains, r.m1 < piece.mesures.length - 1 ? piece.mesures[r.m1].q1 : Infinity, r.m0 ? piece.mesures[r.m0].q0 : -Infinity);
       }
     }
   }

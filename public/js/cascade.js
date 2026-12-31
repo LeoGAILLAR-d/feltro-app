@@ -39,14 +39,14 @@ export class Cascade {
     canvas.addEventListener('contextrestored', oublier);
     document.fonts.addEventListener('loadingdone', oublier);
   }
-  dessiner(piece, q, mains, fin = Infinity) {
+  dessiner(piece, q, mains, fin = Infinity, depart = -Infinity) {
     const { canvas } = this;
     const l = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
     if (!l || !this.clavier.el.clientWidth) return;
     const cadre = canvas.getBoundingClientRect(), touches = this.clavier.el.getBoundingClientRect();
     let bas0, large0;
     for (const [p, t] of this.clavier.touches) if (t.x >= 0) { bas0 = p; large0 = t.w; break; }
-    const vu = [piece, q, mains, fin, l, h, dpr, touches.left - cadre.left, touches.width, bas0, large0, this.etats.version, this.clavier.noms, this.clavier.bemols, this.doigts, this.fond];
+    const vu = [piece, q, mains, fin, depart, l, h, dpr, touches.left - cadre.left, touches.width, bas0, large0, this.etats.version, this.clavier.noms, this.clavier.bemols, this.doigts, this.fond];
     this.repos = vu.every((v, i) => v === this.vu[i]) ? this.repos + 1 : 0;
     if (this.repos > 10) return;
     this.vu = vu;
@@ -65,7 +65,7 @@ export class Cascade {
     c.font = '600 14px "Instrument Sans", "Segoe UI", sans-serif';
     c.textAlign = 'left';
     for (const m of piece.mesures) {
-      if (m.q0 < q - 0.01 || m.q0 > q + TEMPS) continue;
+      if (m.q0 < Math.max(q, depart) - 0.01 || m.q0 > q + TEMPS) continue;
       c.fillStyle = '#ffffff24';
       c.fillRect(0, Math.round(y(m.q0)), l, 1);
       c.fillStyle = '#ffffffa6';
@@ -76,7 +76,7 @@ export class Cascade {
     for (const passe of [false, true]) for (let i = debut; i < piece.notes.length; i++) {
       const n = piece.notes[i];
       if (n.q > q + TEMPS) break;
-      if (n.fin < q || estNoire(n.p) !== passe) continue;
+      if (n.q < depart - 1e-6 || n.fin < q || estNoire(n.p) !== passe) continue;
       const t = this.clavier.touches.get(n.p);
       if (!t || t.x < 0) continue;
       const bas = y(n.q), haut = y(n.fin), gauche = x(t.x) + 2, large = t.w * touches.width - 4, haute = Math.max(7, bas - haut - 3), etat = this.etats.get(n), mienne = mains.includes(n.main), touche = n.q <= q + 0.02 && n.fin > q;

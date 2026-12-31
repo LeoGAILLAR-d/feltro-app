@@ -11,8 +11,8 @@ export class Parcours {
     this.taille = taille = [2, 4, 8].includes(taille) ? taille : 4;
     const n = piece.mesures.length;
     this.sections = this.trancher(n, sauvegarde?.taille === taille ? sauvegarde : null);
-    this.sections.forEach((s, i) => { s.etapes = this.etapesDe(s, i); });
-    if (this.sections.length > 1) this.sections.push({ m0: 0, m1: n - 1, entier: true, etapes: this.etapesDe({ m0: 0, m1: n - 1 }) });
+    this.sections.forEach((s) => { s.etapes = this.etapesDe(s); });
+    if (this.sections.length > 1) this.sections.push({ m0: 0, m1: n - 1, entier: true, etapes: this.etapesDe({ m0: 0, m1: n - 1, entier: true }) });
     if (this.sections.at(-1).entier) this.sections.at(-1).etapes[0].nom = t('Écouter');
     this.relier();
     const ok = sauvegarde?.taille === taille;
@@ -26,6 +26,8 @@ export class Parcours {
     this.e = ok ? Math.max(0, Math.min(sauvegarde.e | 0, this.sections[this.s].etapes.length - 1)) : 0;
     this.ouvertes = new Set(ok ? (Array.isArray(sauvegarde.ouvertes) ? sauvegarde.ouvertes : this.heriter()) : []);
     this.reprendre();
+    // Chaque passage finissait par un enchaînement avec le précédent : celui qui y était passe à la suite.
+    if (ok && (sauvegarde.e | 0) > this.e && this.faites.has(this.cle(this.s, this.e))) this.suivante();
   }
   // Sauvegarde d'avant la règle des 3 étoiles, quand tout était libre : les étapes déjà jouées restent ouvertes, avec celles qui les précèdent.
   heriter() {
@@ -82,7 +84,7 @@ export class Parcours {
     return null;
   }
   get nouvelles() { return this.sections.reduce((n, s, i) => n + (s.entier || s.groupe || this.freres(i)[0] < i ? 0 : s.m1 - s.m0 + 1), 0); }
-  etape(mode, mains, vitesse, m0, m1, nom, valeurs) { return { mode, mains, vitesse, m0, m1, nom: t(nom, valeurs), court: t(nom.startsWith('Enchaîner') ? 'Enchaîner' : mode === 'ecoute' ? 'Écouter' : mode === 'attente' ? (mains === 'DG' ? 'Deux mains' : MAINS[mains]) : vitesse <= 0.6 ? 'Au ralenti' : vitesse < 1 ? 'Presque au tempo' : 'Au tempo') }; }
+  etape(mode, mains, vitesse, m0, m1, nom, valeurs) { return { mode, mains, vitesse, m0, m1, nom: t(nom, valeurs), court: t(nom.startsWith('Rappel') ? 'Rappel' : mode === 'ecoute' ? 'Écouter' : mode === 'attente' ? (mains === 'DG' ? 'Deux mains' : MAINS[mains]) : vitesse <= 0.6 ? 'Au ralenti' : vitesse < 1 ? 'Presque au tempo' : 'Au tempo') }; }
   convertir(s) {
     const z = this.sections.findIndex((x) => x.entier), l = this.sections[z]?.etapes ?? [], vers = [l.findLastIndex((e) => e.mode === 'attente'), l.findIndex((e) => e.mode === 'tempo' && e.vitesse === 0.8), l.length - 1];
     return { ...s, e: s.s === z ? vers[s.e] : s.e, faites: (Array.isArray(s.faites) ? s.faites : []).map(String).map((c) => (c.startsWith(`${z}.`) ? `${z}.${vers[c.split('.')[1]]}` : c)) };
@@ -94,16 +96,23 @@ export class Parcours {
     s.etapes = this.etapesDe(s);
     return this.sections.push(s) - 1;
   }
-  etapesDe({ m0, m1 }, i) {
+  etapesDe({ m0, m1, entier }) {
     const mainsDe = (d) => ['D', 'G'].filter((main) => this.piece.notes.some((n) => n.main === main && n.mesure >= d && n.mesure <= m1)), mains = mainsDe(m0);
     const toutes = mains.length === 2 ? 'DG' : mains[0];
     if (!toutes) return [this.etape('ecoute', 'DG', 1, m0, m1, 'Écouter le passage')];
     const e = [this.etape('ecoute', 'DG', 1, m0, m1, 'Écouter le passage')];
     for (const m of mains) e.push(this.etape('attente', m, 0.6, m0, m1, `${MAINS[m]}, à ton rythme`));
     if (toutes === 'DG') e.push(this.etape('attente', 'DG', 0.6, m0, m1, 'Deux mains, à ton rythme'));
+    // Les passages s'enchaînent une seule fois, quand ils sont tous appris : d'abord en les retrouvant sans métronome.
+    if (entier) e[e.length - 1] = this.etape('attente', toutes, 0.6, m0, m1, 'Rappel des passages, à ton rythme');
     for (const v of [0.6, 0.8, 1]) e.push(this.etape('tempo', toutes, v, m0, m1, `${MAINS[toutes]} à {v} %`, { v: v * 100 }));
-    if (i) e.push(this.etape('tempo', mainsDe(this.sections[i - 1].m0).join(''), 0.8, this.sections[i - 1].m0, m1, 'Enchaîner avec la section précédente'));
     return e;
+  }
+  // Étapes comptées dans la progression du morceau. Un ancien enchaînement ne compte que s'il a rapporté des étoiles : personne ne recule.
+  get notees() {
+    const simples = this.sections.filter((s) => !s.entier && !s.groupe), mains = (m0) => ['D', 'G'].filter((main) => this.piece.notes.some((n) => n.main === main && n.mesure >= m0 && n.mesure <= simples.find((s) => s.m0 === m0).m1)).join('');
+    const anciens = simples.slice(1).map((s, i) => ({ mode: 'tempo', mains: mains(simples[i].m0), vitesse: 0.8, m0: simples[i].m0, m1: s.m1 })).filter((e) => etoilesEtape(this.records, e));
+    return [...this.sections.filter((s) => !s.groupe).flatMap((s) => s.etapes).filter((e) => e.mode !== 'ecoute'), ...anciens];
   }
   get courante() { return this.sections[this.s].etapes[this.e]; }
   get ralentie() { return this.courante.mode === 'tempo' && this.vitesse < this.courante.vitesse - 0.001; }
@@ -113,13 +122,19 @@ export class Parcours {
   cle(s, e) { const { groupe, m0, m1 } = this.sections[s]; return `${groupe ? `${m0}-${m1}` : s}.${e}`; }
   reussie(s, e) { const x = this.sections[s].etapes[e]; return this.faites.has(this.cle(s, e)) || (x.mode !== 'ecoute' && etoilesEtape(this.records, x) === 3); }
   // Il faut 3 étoiles pour ouvrir la suivante. L'écoute n'est pas notée : elle ne retient personne.
-  ouverte(s, e) { return !e || this.ouvertes.has(this.cle(s, e)) || this.reussie(s, e) || this.sections[s].etapes[e - 1].mode === 'ecoute' || this.reussie(s, e - 1); }
+  ouverte(s, e) { return !e || this.ouvertes.has(this.cle(s, e)) || this.reussie(s, e) || this.dispensee(s, e) || this.sections[s].etapes[e - 1].mode === 'ecoute' || this.sections[s].etapes.some((_, k) => k >= this.avant(s, e) && k < e && this.reussie(s, k)); }
+  // Les vitesses lentes sont proposées : dès que les notes sont sues, toutes les vitesses sont ouvertes.
+  avant(s, e) { const l = this.sections[s].etapes; return l[e].mode === 'tempo' ? l.findLastIndex((x) => x.mode !== 'tempo') : e - 1; }
+  // Tous les passages sont appris : le morceau entier ne redemande pas chaque main seule.
+  dispensee(s, e) { const { entier, etapes } = this.sections[s]; return !!entier && etapes[e].mode === 'attente' && this.sections.every((x, i) => x.entier || x.groupe || this.sectionFaite(i)); }
+  aFaire(s) { const { etapes } = this.sections[s], rappel = etapes.findLastIndex((x) => x.mode === 'attente'); return Math.max(0, etapes.findIndex((_, e) => !this.faites.has(this.cle(s, e)) && (e === rappel || !this.dispensee(s, e)))); }
   sectionFaite(s) { return this.sections[s].etapes.every((_, e) => this.faites.has(this.cle(s, e))); }
   suivante() {
     const { etapes, groupe } = this.sections[this.s], apres = groupe ? groupe[1] + 1 : this.s + 1;
     const acquise = (e) => { const c = this.cle(this.s, e); return this.jumelles.has(c) && this.faites.has(c); }, ouverte = (s) => this.sections[s].etapes.findIndex((_, e) => !this.faites.has(this.cle(s, e)));
+    const rappel = etapes.findLastIndex((x) => x.mode === 'attente');
     let e = this.e + 1;
-    while (e < etapes.length && acquise(e)) e++;
+    while (e < etapes.length && (acquise(e) || (e < rappel && this.dispensee(this.s, e)))) e++;
     let s = apres;
     while (this.sections[s] && !this.sections[s].groupe && !this.sections[s].entier && ouverte(s) < 0) s++;
     if (this.e + 1 < etapes.length) this.aller(this.s, etapes.every((_, k) => k <= this.e || this.faites.has(this.cle(this.s, k))) ? this.e + 1 : e);
@@ -136,25 +151,22 @@ export class Parcours {
     this.etendre();
     return this.suivante();
   }
+  // Trois essais difficiles : une vitesse plus lente, à prendre ou à laisser.
+  get proposee() { return this.courante.mode === 'tempo' && this.echecs >= 3 && this.vitesse > 0.4 ? Math.round((this.vitesse - (this.vitesse > 0.6 ? 0.2 : 0.1)) * 100) / 100 : null; }
+  ralentir(v) { this.vitesse = v; this.echecs = 0; }
   juger(b) {
     this.remonte = false;
     const c = this.courante;
     const etoiles = etoilesDe(b), reussi = b.mode === 'ecoute' || etoiles === 3;
     const jouee = b.mode === 'tempo' ? b.vitesse : this.vitesse;
     if (reussi && jouee < c.vitesse - 0.001) {
-      this.vitesse = Math.min(c.vitesse, Math.round((jouee + 0.1) * 100) / 100);
-      this.echecs = 0;
+      this.reprendre();
       this.remonte = true;
       return { type: 'reussi', texte: t('Réussi. On remonte à {v} %.', { v: Math.round(this.vitesse * 100) }) };
     }
     if (b.mode === 'ecoute') return this.valider() ? { type: 'ecoute', texte: t('À toi.') } : { type: 'termine', texte: t('Morceau terminé, bravo.') };
     if (reussi) return this.valider() ? { type: 'reussi', texte: t('Réussi.') } : { type: 'termine', texte: t('Morceau terminé, bravo.') };
     if (etoiles < 2) this.echecs++;
-    if (b.mode === 'tempo' && this.echecs >= 3 && this.vitesse > 0.4) {
-      this.vitesse = Math.round((this.vitesse - 0.1) * 100) / 100;
-      this.echecs = 0;
-      return { type: 'encore', texte: t('On ralentit à {v} %.', { v: Math.round(this.vitesse * 100) }) };
-    }
     return { type: 'encore', texte: b.notesPct >= REUSSITE ? t('Les notes y sont. Reste le rythme.') : '' };
   }
   sauver() { return { v: 2, taille: this.taille, s: this.s, e: this.e, groupe: this.sections[this.s].groupe, ...(this.coupes && { coupes: this.coupes }), faites: [...this.faites], ouvertes: [...this.ouvertes] }; }
