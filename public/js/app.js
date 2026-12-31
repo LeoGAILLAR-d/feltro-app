@@ -145,6 +145,7 @@ function annoncer(texte, type = '', duree = 2600) {
 }
 
 function appui(p, v, quand, origine = 'midi') {
+  activite = performance.now();
   if (origine === 'ecran' || (origine === 'midi' && prefs.sonDirect)) son.appuyer(p, v);
   clavier.enfoncer(p);
   if (tampon) tampon.push([p, v, quand]);
@@ -2517,6 +2518,20 @@ document.addEventListener('keydown', () => setTimeout(suivreFoyer));
 new MutationObserver(() => document.body.classList.toggle('bilan', !$('carte').hidden)).observe($('carte'), { attributes: true, attributeFilter: ['hidden'] });
 for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup', 'input', 'change', 'resize']) window.addEventListener(type, reveiller, true);
 document.addEventListener('visibilitychange', reveiller);
+// Un piano MIDI ou acoustique ne compte pas comme une activité pour l'ordinateur : l'écran reste allumé tant qu'on joue, puis dix minutes.
+let ecranAllume = null, activite = -Infinity;
+function veiller() {
+  if (!navigator.wakeLock) return;
+  const oui = !document.hidden && ecran === 'jeu' && (relecture || (moteur.actif && r.mode === 'ecoute') || performance.now() - activite < 600000), v = ecranAllume;
+  if (!oui) { ecranAllume = null; v?.then((s) => s?.release()); return; }
+  if (v) return;
+  const moi = (ecranAllume = navigator.wakeLock.request('screen').catch(() => null));
+  const perdu = () => { if (ecranAllume === moi) ecranAllume = null; };
+  moi.then((s) => { if (s) s.onrelease = perdu; else perdu(); });
+}
+setInterval(veiller, 5000);
+document.addEventListener('visibilitychange', veiller);
+moteur.addEventListener('depart', () => { activite = performance.now(); veiller(); });
 document.fonts.addEventListener('loadingdone', reveiller);
 $('cascade').addEventListener('contextrestored', reveiller);
 new ResizeObserver(reveiller).observe($('cascade'));

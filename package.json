@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node outils/textes.mjs && node outils/portees.mjs && node outils/jouable.mjs && node outils/lecture.mjs --controle && node outils/essais/paiement.mjs && node outils/essais/guides.mjs && node outils/essais/avis.mjs && node outils/essais/suivi.mjs && node outils/essais/journal.mjs && node outils/essais/parcours.mjs && node outils/essais/pause.mjs && node outils/essais/sauvegarde.mjs",
+    "test": "node outils/textes.mjs && node outils/portees.mjs && node outils/jouable.mjs && node outils/lecture.mjs --controle && node outils/essais/paiement.mjs && node outils/essais/guides.mjs && node outils/essais/avis.mjs && node outils/essais/suivi.mjs && node outils/essais/journal.mjs && node outils/essais/parcours.mjs && node outils/essais/pause.mjs && node outils/essais/repetees.mjs && node outils/essais/sauvegarde.mjs",
     "construire": "node outils/textes.mjs && node construire.js",
     "cles": "node outils/cles.mjs",
     "boutique-essai": "node outils/boutique-essai.mjs"

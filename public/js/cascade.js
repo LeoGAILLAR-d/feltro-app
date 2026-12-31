@@ -79,7 +79,7 @@ export class Cascade {
       if (n.fin < q || estNoire(n.p) !== passe) continue;
       const t = this.clavier.touches.get(n.p);
       if (!t || t.x < 0) continue;
-      const bas = Math.min(h + 8, y(n.q)), haut = y(n.fin), gauche = x(t.x) + 2, large = t.w * touches.width - 4, haute = Math.max(7, bas - haut - 3), etat = this.etats.get(n), mienne = mains.includes(n.main), touche = n.q <= q + 0.02 && n.fin > q;
+      const bas = y(n.q), haut = y(n.fin), gauche = x(t.x) + 2, large = t.w * touches.width - 4, haute = Math.max(7, bas - haut - 3), etat = this.etats.get(n), mienne = mains.includes(n.main), touche = n.q <= q + 0.02 && n.fin > q;
       const [clair, fonce] = COULEURS[(mienne && etat) || n.main], rond = Math.min(10, large / 3, haute / 2);
       c.beginPath();
       c.roundRect(gauche, haut + 2, large, haute, rond);
@@ -100,7 +100,7 @@ export class Cascade {
         c.fill();
         c.stroke();
         c.beginPath();
-        const mx = gauche + large / 2, my = haut + 2 + haute / 2, d = Math.min(6, large / 4, haute / 4);
+        const mx = gauche + large / 2, d = Math.min(6, large / 4, haute / 4), my = haut + 2 + Math.min(haute / 2, d + 7);
         c.moveTo(mx - d, my - d); c.lineTo(mx + d, my + d); c.moveTo(mx + d, my - d); c.lineTo(mx - d, my + d);
         c.stroke();
         continue;

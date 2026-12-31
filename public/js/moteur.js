@@ -5,6 +5,7 @@ const JUSTE = 0.09;
 const AVANCE = 0.15;
 const GARDE = 1000;
 const REBOND = 350;
+const DOUBLE = 0.25;
 const POIDS_FAUSSE = 0.5;
 const POIDS_DECALEE = 0.7;
 
@@ -41,10 +42,27 @@ export class Moteur extends EventTarget {
     this.q1 = this.piece.mesures[m1].q1;
     this.fausses = [];
     this.touchees = new Map();
+    this.frappes = new Map();
+    this.ecarts = this.mesurerEcarts();
     this.hesitations = [];
     this.file = [];
     this.tete = 0;
     this.prochaine = 0;
+  }
+
+  // Touche qui rebondit, ou bruit de mécanique pris pour une frappe au micro : trop près de la précédente pour être la note répétée suivante.
+  mesurerEcarts() {
+    const { temps } = this.piece, ecarts = new Map(), avant = new Map();
+    for (const { q, pitches } of this.etapes) for (const p of pitches.keys()) {
+      if (avant.has(p)) ecarts.set(p, Math.min(ecarts.get(p) ?? DOUBLE, 0.4 * (temps.sec(q) - temps.sec(avant.get(p)))));
+      avant.set(p, q);
+    }
+    return ecarts;
+  }
+  double(p, tPerf) {
+    if (tPerf - (this.frappes.get(p) ?? -Infinity) < 1000 * (this.ecarts.get(p) ?? 0)) return true;
+    this.frappes.set(p, tPerf);
+    return false;
   }
 
   async demarrer(joue = null) {
@@ -450,7 +468,7 @@ export class Moteur extends EventTarget {
     return [];
   }
   jouer(p, tPerf) {
-    if (!this.actif || this.pause || this.r.mode === 'ecoute') return null;
+    if (!this.actif || this.pause || this.r.mode === 'ecoute' || this.double(p, tPerf)) return null;
     if (this.pouls && !this.battue.cale) { this.battue.cale = true; this.battue.n = 1; this.battue.t = this.son.maintenant + (this.battue.periode ?? 0.5); }
     if (this.r.mode === 'live') return this.jouerLive(p, tPerf);
     return this.r.mode === 'attente' ? this.jouerAttente(p) : this.jouerTempo(p, tPerf);
